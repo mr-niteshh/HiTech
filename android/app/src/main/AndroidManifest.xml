@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- allowBackup=false: login tokens must never be copied to cloud backups.
+         usesCleartextTraffic is true only when apiBaseUrl in app/build.gradle starts with http:// -->
+    <application
+        android:name=".HiTechApp"
+        android:allowBackup="false"
+        android:label="HiTech School"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.HiTech"
+        android:usesCleartextTraffic="${usesCleartext}">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.HiTech"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
