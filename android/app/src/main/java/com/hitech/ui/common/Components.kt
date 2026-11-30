@@ -19,12 +19,14 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import com.hitech.domain.model.Credentials
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -34,7 +36,7 @@ fun HiTechTopBar(title: String, onBack: (() -> Unit)? = null) {
         title = { Text(title) },
         navigationIcon = {
             if (onBack != null) {
-                IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back") }
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
@@ -72,7 +74,7 @@ fun EmptyBox(text: String, modifier: Modifier = Modifier) {
 /** Shown once after creating a student / resetting a password. The password is not stored on the server in plain text. */
 @Composable
 fun CredentialsDialog(title: String, credentials: Credentials, onDismiss: () -> Unit) {
-    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -91,9 +93,9 @@ fun CredentialsDialog(title: String, credentials: Credentials, onDismiss: () -> 
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
         dismissButton = {
             TextButton(onClick = {
-                clipboard.setText(
-                    AnnotatedString("Username: ${credentials.username}\nPassword: ${credentials.password}")
-                )
+                val text = "Username: ${credentials.username}\nPassword: ${credentials.password}"
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("credentials", text))
             }) { Text("Copy") }
         },
     )
