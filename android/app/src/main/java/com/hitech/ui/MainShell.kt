@@ -43,6 +43,7 @@ import com.hitech.domain.model.Session
 import com.hitech.ui.attendance.MyAttendanceScreen
 import com.hitech.ui.attendance.TeacherAttendanceScreen
 import com.hitech.ui.common.BLabel
+import com.hitech.ui.common.brutalBox
 import com.hitech.ui.fees.FeeDetailScreen
 import com.hitech.ui.fees.FeeOverviewScreen
 import com.hitech.ui.home.MenuScreen
@@ -97,8 +98,8 @@ private fun NavItem(tab: NavTab, selected: Boolean, onClick: () -> Unit, modifie
     ) {
         Box(
             Modifier
-                .background(if (selected) B.c.yellow else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(10.dp))
-                .border(if (selected) 2.dp else 0.dp, B.c.ink, RoundedCornerShape(10.dp))
+                .background(if (selected) B.c.yellow else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(20.dp))
+                .border(if (selected) 2.dp else 0.dp, B.c.ink, RoundedCornerShape(20.dp))
                 .padding(horizontal = 16.dp, vertical = 4.dp),
         ) { Icon(tab.icon, tab.label, tint = if (selected) B.c.onAccent else B.c.ink) }
         BLabel(tab.label, color = B.c.ink)
@@ -120,12 +121,13 @@ fun MainShell(session: Session, onLogout: () -> Unit) {
 
     Row(Modifier.fillMaxSize().background(B.c.bg).statusBarsPadding().imePadding()) {
         if (wide && showNav) {
-            Column(
-                Modifier.width(96.dp).fillMaxHeight().background(B.c.surface).navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) { tabs.forEach { NavItem(it, route == it.route, { nav.goTab(it.route) }, Modifier.fillMaxWidth()) } }
-            Box(Modifier.width(BDim.border).fillMaxHeight().background(B.c.ink))
+            Box(Modifier.fillMaxHeight().navigationBarsPadding().padding(start = 12.dp, end = 12.dp + BDim.shadow, top = 12.dp, bottom = 12.dp + BDim.shadow)) {
+                Column(
+                    Modifier.width(84.dp).fillMaxHeight().brutalBox(B.c.surface, B.c.ink, radius = 30.dp).padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) { tabs.forEach { NavItem(it, route == it.route, { nav.goTab(it.route) }, Modifier.fillMaxWidth()) } }
+            }
         }
         Column(Modifier.weight(1f).fillMaxHeight()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -163,9 +165,10 @@ fun MainShell(session: Session, onLogout: () -> Unit) {
                 }
             }
             if (!wide && showNav) {
-                Box(Modifier.fillMaxWidth().height(BDim.border).background(B.c.ink))
-                Row(Modifier.fillMaxWidth().background(B.c.surface).navigationBarsPadding()) {
-                    tabs.forEach { NavItem(it, route == it.route, { nav.goTab(it.route) }, Modifier.weight(1f)) }
+                Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 14.dp, end = 14.dp + BDim.shadow, top = 4.dp, bottom = 6.dp + BDim.shadow)) {
+                    Row(Modifier.fillMaxWidth().brutalBox(B.c.surface, B.c.ink, radius = 30.dp).padding(horizontal = 6.dp, vertical = 4.dp)) {
+                        tabs.forEach { NavItem(it, route == it.route, { nav.goTab(it.route) }, Modifier.weight(1f)) }
+                    }
                 }
             }
         }

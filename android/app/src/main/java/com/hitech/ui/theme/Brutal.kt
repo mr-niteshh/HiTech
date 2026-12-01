@@ -30,17 +30,17 @@ class BrutalColors(
 )
 
 val LightBrutal = BrutalColors(
-    bg = Color(0xFFFFF6DC), surface = Color(0xFFFFFFFF), ink = Color(0xFF111111), muted = Color(0xFF5B5547),
-    yellow = Color(0xFFFFD93D), pink = Color(0xFFFF8FB1), blue = Color(0xFF8EC5FF), green = Color(0xFF7BE495),
-    red = Color(0xFFFF6B5E), purple = Color(0xFFC5A8FF), orange = Color(0xFFFFA94D),
-    onAccent = Color(0xFF111111), dark = false,
+    bg = Color(0xFFFFF4DF), surface = Color(0xFFFFFFFF), ink = Color(0xFF14121F), muted = Color(0xFF5E5A6E),
+    yellow = Color(0xFFFFD23F), pink = Color(0xFFFF8FAB), blue = Color(0xFF6EC1FF), green = Color(0xFF5EE6A8),
+    red = Color(0xFFFF6B6B), purple = Color(0xFFB79CFF), orange = Color(0xFFFFA24C),
+    onAccent = Color(0xFF14121F), dark = false,
 )
 
 val DarkBrutal = BrutalColors(
-    bg = Color(0xFF14110D), surface = Color(0xFF221E18), ink = Color(0xFFF4EDDB), muted = Color(0xFFB4AA94),
-    yellow = Color(0xFFE5B800), pink = Color(0xFFE56B93), blue = Color(0xFF5FA3E8), green = Color(0xFF4CC46C),
-    red = Color(0xFFE5503F), purple = Color(0xFFA47FE8), orange = Color(0xFFE88A2E),
-    onAccent = Color(0xFF111111), dark = true,
+    bg = Color(0xFF0F0E17), surface = Color(0xFF1C1A29), ink = Color(0xFFF6F1E4), muted = Color(0xFFA9A5BC),
+    yellow = Color(0xFFFFD23F), pink = Color(0xFFFF7FA1), blue = Color(0xFF5DB4FF), green = Color(0xFF4DDC9A),
+    red = Color(0xFFFF6464), purple = Color(0xFFB08CFF), orange = Color(0xFFFFA04A),
+    onAccent = Color(0xFF14121F), dark = true,
 )
 
 val LocalBrutal = staticCompositionLocalOf { LightBrutal }

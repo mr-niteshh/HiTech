@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -254,16 +255,17 @@ fun BField(
 
 /** Centers content and caps its width so phones, foldables and tablets all look right. */
 @Composable
-fun CenteredContent(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+fun CenteredContent(modifier: Modifier = Modifier, fillHeight: Boolean = true, content: @Composable BoxScope.() -> Unit) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        Box(Modifier.widthIn(max = BDim.maxContent).fillMaxSize(), content = content)
+        val inner = Modifier.widthIn(max = BDim.maxContent).fillMaxWidth()
+        Box(if (fillHeight) inner.fillMaxHeight() else inner, content = content)
     }
 }
 
 @Composable
 fun BTopBar(title: String, onBack: (() -> Unit)? = null, actions: (@Composable () -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().background(B.c.yellow)) {
-        CenteredContent(Modifier.fillMaxWidth().heightIn(min = 60.dp)) {
+        CenteredContent(Modifier.fillMaxWidth().heightIn(min = 60.dp), fillHeight = false) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = BDim.gutter, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
