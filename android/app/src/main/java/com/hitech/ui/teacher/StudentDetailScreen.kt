@@ -1,48 +1,48 @@
 package com.hitech.ui.teacher
 
+import com.hitech.ui.common.*
+import com.hitech.ui.theme.B
+import com.hitech.ui.theme.BDim
+import com.hitech.ui.theme.BType
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hitech.data.remote.StudentUpdateRequest
 import com.hitech.data.remote.UserDto
 import com.hitech.data.repository.StudentRepository
 import com.hitech.domain.Resource
 import com.hitech.domain.model.Credentials
-import com.hitech.ui.common.ConfirmDialog
-import com.hitech.ui.common.CredentialsDialog
-import com.hitech.ui.common.ErrorBox
-import com.hitech.ui.common.HiTechTopBar
-import com.hitech.ui.common.LoadingBox
 import com.hitech.utils.classLabel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -119,82 +119,57 @@ class StudentDetailViewModel @Inject constructor(
     }
 }
 
+
 @Composable
 fun StudentDetailScreen(
     onBack: () -> Unit,
     onEdit: (String) -> Unit,
+    onOpen: (String, String) -> Unit,
     vm: StudentDetailViewModel = hiltViewModel(),
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
     var showReset by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
 
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.load() } // also refreshes after editing
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.load() }
     LaunchedEffect(ui.deleted) { if (ui.deleted) onBack() }
-    LaunchedEffect(ui.message) {
-        ui.message?.let { snackbar.showSnackbar(it); vm.consumeMessage() }
-    }
 
-    Scaffold(
-        topBar = { HiTechTopBar("Student", onBack) },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
+    BScreen("Student", onBack = onBack, snackbar = { Toast(ui.message, vm::consumeMessage) }) {
         val s = ui.student
         when {
-            ui.loading -> LoadingBox(Modifier.padding(padding))
-            s == null -> ErrorBox(ui.error ?: "Could not load student", vm::load, Modifier.padding(padding))
+            ui.loading -> LoadingBox()
+            s == null -> ErrorBox(ui.error ?: "Could not load student", vm::load)
             else -> Column(
-                Modifier.padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(BDim.gutter),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(s.fullName, style = MaterialTheme.typography.titleLarge)
-                        Text(s.classLabel())
-                        Text("Username: ${s.username}")
-                        Text("Parent phone: ${s.parentPhone.orEmpty()}")
-                        Text(
-                            if (s.isActive) "Status: Active" else "Status: Disabled",
-                            color = if (s.isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                        )
-                    }
+                BCard(fill = B.c.blue) {
+                    BText(s.fullName, style = BType.h2, color = B.c.onAccent)
+                    BLabel(s.classLabel(), color = B.c.onAccent)
+                    BText("Username: ${s.username}", style = BType.small, color = B.c.onAccent, modifier = Modifier.padding(top = 6.dp))
+                    BText("Parent phone: ${s.parentPhone.orEmpty()}", style = BType.small, color = B.c.onAccent)
+                    BTag(if (s.isActive) "Active" else "Disabled", if (s.isActive) B.c.green else B.c.red, Modifier.padding(top = 8.dp))
                 }
-                Button(onClick = { onEdit(s.id) }, enabled = !ui.busy, modifier = Modifier.fillMaxWidth()) { Text("Edit details") }
-                OutlinedButton(onClick = { showReset = true }, enabled = !ui.busy, modifier = Modifier.fillMaxWidth()) {
-                    Text("Reset password")
+                BSectionTitle("Records")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    BButton("Attendance", { onOpen(s.id, "attendance") }, Modifier.weight(1f), fill = B.c.green)
+                    BButton("Marks", { onOpen(s.id, "marks") }, Modifier.weight(1f), fill = B.c.purple)
                 }
-                OutlinedButton(onClick = { vm.setActive(!s.isActive) }, enabled = !ui.busy, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (s.isActive) "Disable account" else "Enable account")
-                }
-                OutlinedButton(
-                    onClick = { showDelete = true },
-                    enabled = !ui.busy,
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Delete student") }
+                BButton("Fees", { onOpen(s.id, "fees") }, Modifier.fillMaxWidth(), fill = B.c.yellow)
+                BSectionTitle("Manage")
+                BButton("Edit details", { onEdit(s.id) }, Modifier.fillMaxWidth(), fill = B.c.surface, enabled = !ui.busy)
+                BButton("Reset password", { showReset = true }, Modifier.fillMaxWidth(), fill = B.c.surface, enabled = !ui.busy)
+                BButton(if (s.isActive) "Disable account" else "Enable account", { vm.setActive(!s.isActive) }, Modifier.fillMaxWidth(), fill = B.c.orange, enabled = !ui.busy)
+                BButton("Delete student", { showDelete = true }, Modifier.fillMaxWidth(), fill = B.c.red, enabled = !ui.busy)
             }
         }
     }
 
     if (showReset) {
         var custom by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showReset = false },
-            title = { Text("Reset password") },
-            text = {
-                OutlinedTextField(
-                    value = custom,
-                    onValueChange = { custom = it },
-                    label = { Text("New password (empty = auto-generate)") },
-                    singleLine = true,
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showReset = false; vm.resetPassword(custom.ifEmpty { null }) }) { Text("Reset") }
-            },
-            dismissButton = { TextButton(onClick = { showReset = false }) { Text("Cancel") } },
-        )
+        BDialog("Reset password", { showReset = false }, "Reset", { showReset = false; vm.resetPassword(custom.ifEmpty { null }) }) {
+            BField(custom, { custom = it }, "New password (empty = auto)")
+        }
     }
     if (showDelete) {
         ConfirmDialog(

@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from .config import settings
 from .bootstrap import bootstrap_admin
 from .db import ensure_indexes, init_db
-from .routers import auth, students, teachers
+from .routers import attendance, auth, dashboard, fees, homework, marks, notices, students, teachers, timetable
 
 
 @asynccontextmanager
@@ -54,3 +54,5 @@ async def health():
 app.include_router(auth.router)
 app.include_router(students.router)
 app.include_router(teachers.router)
+for _r in (attendance, homework, notices, marks, timetable, fees, dashboard):
+    app.include_router(_r.router)

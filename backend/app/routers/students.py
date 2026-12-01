@@ -106,6 +106,12 @@ async def list_classes():
     return sorted((v for v in values if v), key=lambda s: (len(s), s))
 
 
+@router.get("/sections", response_model=list[str])
+async def list_sections(class_name: str):
+    values = await get_db().users.distinct("section", {"role": "student", "class_name": class_name})
+    return sorted(v for v in values if v)
+
+
 @router.post("/bulk", response_model=BulkResult)
 async def bulk_create(file: UploadFile = File(...), teacher: dict = Depends(require_teacher)):
     """CSV columns: full_name,roll_no,class_name,section,parent_phone,username[,password]"""

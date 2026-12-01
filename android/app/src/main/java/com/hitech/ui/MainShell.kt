@@ -1,0 +1,174 @@
+package com.hitech.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.hitech.domain.model.Role
+import com.hitech.domain.model.Session
+import com.hitech.ui.attendance.MyAttendanceScreen
+import com.hitech.ui.attendance.TeacherAttendanceScreen
+import com.hitech.ui.common.BLabel
+import com.hitech.ui.fees.FeeDetailScreen
+import com.hitech.ui.fees.FeeOverviewScreen
+import com.hitech.ui.home.MenuScreen
+import com.hitech.ui.home.StudentDashboardScreen
+import com.hitech.ui.home.TeacherDashboardScreen
+import com.hitech.ui.homework.HomeworkFormScreen
+import com.hitech.ui.homework.StudentHomeworkScreen
+import com.hitech.ui.homework.TeacherHomeworkScreen
+import com.hitech.ui.marks.MarksEntryScreen
+import com.hitech.ui.marks.ReportCardScreen
+import com.hitech.ui.notices.NoticesScreen
+import com.hitech.ui.profile.ProfileScreen
+import com.hitech.ui.teacher.StudentDetailScreen
+import com.hitech.ui.teacher.StudentFormScreen
+import com.hitech.ui.teacher.StudentsScreen
+import com.hitech.ui.teacher.TeachersScreen
+import com.hitech.ui.theme.B
+import com.hitech.ui.theme.BDim
+import com.hitech.ui.theme.BType
+import com.hitech.ui.timetable.StudentTimetableScreen
+import com.hitech.ui.timetable.TeacherTimetableScreen
+
+private data class NavTab(val route: String, val label: String, val icon: ImageVector)
+
+private val teacherTabs = listOf(
+    NavTab("home", "Home", Icons.Filled.Home),
+    NavTab("students", "Students", Icons.Filled.Person),
+    NavTab("menu", "Menu", Icons.Filled.Menu),
+    NavTab("profile", "Profile", Icons.Filled.AccountCircle),
+)
+private val studentTabs = listOf(
+    NavTab("home", "Home", Icons.Filled.Home),
+    NavTab("homework", "Homework", Icons.Filled.Edit),
+    NavTab("menu", "Menu", Icons.Filled.Menu),
+    NavTab("profile", "Profile", Icons.Filled.AccountCircle),
+)
+
+private fun NavHostController.goTab(route: String) = navigate(route) {
+    popUpTo(graph.findStartDestination().id) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
+}
+
+@Composable
+private fun NavItem(tab: NavTab, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Box(
+            Modifier
+                .background(if (selected) B.c.yellow else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(10.dp))
+                .border(if (selected) 2.dp else 0.dp, B.c.ink, RoundedCornerShape(10.dp))
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+        ) { Icon(tab.icon, tab.label, tint = if (selected) B.c.onAccent else B.c.ink) }
+        BLabel(tab.label, color = B.c.ink)
+    }
+}
+
+/** Phones: bottom bar. Tablets / landscape / foldables (>= 600dp): side rail. */
+@Composable
+fun MainShell(session: Session, onLogout: () -> Unit) {
+    val teacher = session.role == Role.TEACHER
+    val tabs = if (teacher) teacherTabs else studentTabs
+    val nav = rememberNavController()
+    val route = nav.currentBackStackEntryAsState().value?.destination?.route
+    val showNav = tabs.any { it.route == route }
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val open: (String) -> Unit = { nav.navigate(it) }
+    val back: () -> Unit = { nav.popBackStack() }
+    val idArg = listOf(navArgument("id") { type = NavType.StringType })
+
+    Row(Modifier.fillMaxSize().background(B.c.bg).statusBarsPadding().imePadding()) {
+        if (wide && showNav) {
+            Column(
+                Modifier.width(96.dp).fillMaxHeight().background(B.c.surface).navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) { tabs.forEach { NavItem(it, route == it.route, { nav.goTab(it.route) }, Modifier.fillMaxWidth()) } }
+            Box(Modifier.width(BDim.border).fillMaxHeight().background(B.c.ink))
+        }
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                NavHost(nav, startDestination = "home", modifier = Modifier.fillMaxSize()) {
+                    composable("home") {
+                        if (teacher) TeacherDashboardScreen(session.fullName, open) else StudentDashboardScreen(session.fullName, open)
+                    }
+                    composable("menu") { MenuScreen(teacher, open) }
+                    composable("profile") { ProfileScreen(onLogout) }
+                    composable("notices") { NoticesScreen(teacher, back) }
+                    composable("timetable") { if (teacher) TeacherTimetableScreen(back) else StudentTimetableScreen(back) }
+                    composable("marks") { if (teacher) MarksEntryScreen(back) else ReportCardScreen(back) }
+                    composable("attendance") { if (teacher) TeacherAttendanceScreen(back) else MyAttendanceScreen(back) }
+                    composable("homework") {
+                        if (teacher) TeacherHomeworkScreen(back, { nav.navigate("homework_new") }) else StudentHomeworkScreen(back)
+                    }
+                    composable("fees") { if (teacher) FeeOverviewScreen(back, { nav.navigate("fees/$it") }) else FeeDetailScreen(back) }
+
+                    if (teacher) {
+                        composable("homework_new") { HomeworkFormScreen(back) }
+                        composable("fees/{id}", arguments = idArg) { FeeDetailScreen(back) }
+                        composable("teachers") { TeachersScreen(session.userId, back) }
+                        composable("students") {
+                            StudentsScreen(onAdd = { nav.navigate("add_student") }, onOpen = { nav.navigate("student/$it") })
+                        }
+                        composable("add_student") { StudentFormScreen(onBack = back) }
+                        composable("student/{id}", arguments = idArg) {
+                            StudentDetailScreen(onBack = back, onEdit = { nav.navigate("student/$it/edit") }, onOpen = { id, what -> nav.navigate("student/$id/$what") })
+                        }
+                        composable("student/{id}/edit", arguments = idArg) { StudentFormScreen(onBack = back) }
+                        composable("student/{id}/marks", arguments = idArg) { ReportCardScreen(back) }
+                        composable("student/{id}/attendance", arguments = idArg) { MyAttendanceScreen(back) }
+                        composable("student/{id}/fees", arguments = idArg) { FeeDetailScreen(back) }
+                    }
+                }
+            }
+            if (!wide && showNav) {
+                Box(Modifier.fillMaxWidth().height(BDim.border).background(B.c.ink))
+                Row(Modifier.fillMaxWidth().background(B.c.surface).navigationBarsPadding()) {
+                    tabs.forEach { NavItem(it, route == it.route, { nav.goTab(it.route) }, Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+

@@ -1,29 +1,25 @@
 package com.hitech.ui.teacher
 
+import com.hitech.ui.common.*
+import com.hitech.ui.theme.B
+import com.hitech.ui.theme.BDim
+import com.hitech.ui.theme.BType
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,20 +28,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hitech.data.remote.UserDto
 import com.hitech.data.repository.TeacherRepository
 import com.hitech.domain.Resource
-import com.hitech.ui.common.ConfirmDialog
-import com.hitech.ui.common.EmptyBox
-import com.hitech.ui.common.ErrorBox
-import com.hitech.ui.common.HiTechTopBar
-import com.hitech.ui.common.LoadingBox
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -119,43 +113,42 @@ class TeachersViewModel @Inject constructor(private val repo: TeacherRepository)
     fun resetDialog() = _ui.update { it.copy(created = false, dialogError = null) }
 }
 
+
 @Composable
-fun TeachersScreen(currentUserId: String, vm: TeachersViewModel = hiltViewModel()) {
+fun TeachersScreen(currentUserId: String, onBack: () -> Unit, vm: TeachersViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
     var showAdd by remember { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<UserDto?>(null) }
 
-    LaunchedEffect(ui.message) { ui.message?.let { snackbar.showSnackbar(it); vm.consumeMessage() } }
     LaunchedEffect(ui.created) { if (ui.created) { showAdd = false; vm.resetDialog() } }
 
-    Scaffold(
-        topBar = { HiTechTopBar("Teachers") },
-        snackbarHost = { SnackbarHost(snackbar) },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { showAdd = true }) { Icon(Icons.Filled.Add, "Add teacher") }
-        },
-    ) { padding ->
-        when {
-            ui.loading -> LoadingBox(Modifier.padding(padding))
-            ui.error != null && ui.items.isEmpty() -> ErrorBox(ui.error!!, vm::load, Modifier.padding(padding))
-            ui.items.isEmpty() -> EmptyBox("No teachers found.", Modifier.padding(padding))
-            else -> LazyColumn(Modifier.padding(padding).fillMaxSize()) {
-                items(ui.items, key = { it.id }) { t ->
-                    val isMe = t.id == currentUserId
-                    ListItem(
-                        headlineContent = { Text(t.fullName + if (isMe) " (You)" else "") },
-                        supportingContent = { Text("@${t.username} • " + if (t.isActive) "Active" else "Disabled") },
-                        trailingContent = {
-                            if (!isMe) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Switch(checked = t.isActive, onCheckedChange = { vm.setActive(t, it) })
-                                IconButton(onClick = { toDelete = t }) {
-                                    Icon(Icons.Filled.Delete, "Remove", tint = MaterialTheme.colorScheme.error)
+    BScreen("Teachers", onBack = onBack, snackbar = { Toast(ui.message, vm::consumeMessage) }) {
+        Column(Modifier.fillMaxSize().padding(horizontal = BDim.gutter), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Spacer(Modifier.height(2.dp))
+            BButton("+ Add teacher", { showAdd = true }, Modifier.fillMaxWidth())
+            Box(Modifier.weight(1f)) {
+                when {
+                    ui.loading -> LoadingBox()
+                    ui.error != null && ui.items.isEmpty() -> ErrorBox(ui.error!!, vm::load)
+                    ui.items.isEmpty() -> EmptyBox("No teachers found.")
+                    else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(ui.items, key = { it.id }) { t ->
+                            val isMe = t.id == currentUserId
+                            BCard(fill = B.c.surface, padding = 10.dp) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        BText(t.fullName + if (isMe) " (You)" else "", style = BType.bodyBold)
+                                        BLabel("@${t.username}")
+                                    }
+                                    BTag(if (t.isActive) "Active" else "Disabled", if (t.isActive) B.c.green else B.c.red)
+                                }
+                                if (!isMe) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    BSmallButton(if (t.isActive) "Disable" else "Enable", { vm.setActive(t, !t.isActive) }, fill = B.c.orange)
+                                    BSmallButton("Remove", { toDelete = t }, fill = B.c.red)
                                 }
                             }
-                        },
-                    )
-                    HorizontalDivider()
+                        }
+                    }
                 }
             }
         }
@@ -165,25 +158,12 @@ fun TeachersScreen(currentUserId: String, vm: TeachersViewModel = hiltViewModel(
         var name by remember { mutableStateOf("") }
         var username by remember { mutableStateOf("") }
         var password by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showAdd = false; vm.resetDialog() },
-            title = { Text("Add teacher (full admin)") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(name, { name = it }, label = { Text("Full name") }, singleLine = true)
-                    OutlinedTextField(username, { username = it }, label = { Text("Username") }, singleLine = true)
-                    OutlinedTextField(
-                        password, { password = it }, label = { Text("Password (min 8 chars)") }, singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                    )
-                    ui.dialogError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { vm.create(name, username, password) }, enabled = !ui.saving) { Text("Add") }
-            },
-            dismissButton = { TextButton(onClick = { showAdd = false; vm.resetDialog() }) { Text("Cancel") } },
-        )
+        BDialog("Add teacher (full admin)", { showAdd = false; vm.resetDialog() }, "Add", { vm.create(name, username, password) }, confirmEnabled = !ui.saving) {
+            BField(name, { name = it }, "Full name")
+            BField(username, { username = it }, "Username")
+            BField(password, { password = it }, "Password (min 8 chars)", password = true)
+            ui.dialogError?.let { BText(it, style = BType.small, color = B.c.red) }
+        }
     }
 
     toDelete?.let { t ->

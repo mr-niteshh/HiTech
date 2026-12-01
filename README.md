@@ -1,9 +1,9 @@
-# HiTech School Management: Phase 1
+# HiTech School Management (Full app)
 
 Backend (FastAPI + MongoDB) and Android app (Kotlin, Compose), package `com.hitech`.
 
-**Phase 1 covers:** secure login (JWT access + refresh), teacher-only account creation, student management, teacher management, role-based home screens, change password, logout.
-Attendance, homework, marks, timetable, notices, fees come in Phases 2-6.
+**Covers:** secure login, teacher-only account creation, students, teachers, profile/password, **attendance (daily + monthly report), homework (done tracking), marks + report card PDF, timetable, notices, fees/payments, teacher and student dashboards**. UI is Neo-Brutalist (Archivo Black / Space Grotesk / Space Mono bundled), light + dark, phone bottom bar and tablet side rail.
+No push notifications: notices are shown in-app.
 
 ```
 backend/   FastAPI server
@@ -85,3 +85,17 @@ Bulk CSV header: `full_name,roll_no,class_name,section,parent_phone,username,pas
 - Refresh tokens are single-use and rotated; reusing an old one revokes all sessions of that user. Password change, reset, disable, delete all revoke sessions.
 - Login: 5 failed attempts per username+IP per 10 minutes, then HTTP 429. Unknown usernames take the same time as wrong passwords.
 - Android: tokens in app-private DataStore, backups disabled, HTTP logging never prints bodies, cleartext traffic only if you configure an `http://` URL.
+
+
+### New endpoints
+| Path | Who |
+|---|---|
+| GET/PUT /attendance/class, GET /attendance/report, /attendance/today | teacher |
+| GET /attendance/me, GET /attendance/student/{id} | student / teacher |
+| /homework (CRUD), /homework/me, POST /homework/{id}/done | teacher / student |
+| /notices (GET all, POST/DELETE teacher) | all / teacher |
+| /marks/class (GET/PUT), /marks/me, /marks/student/{id}, /marks/exams | teacher / student |
+| /timetable (GET all, PUT teacher) | all / teacher |
+| /fees/overview, /fees/student/{id}(+payments), /fees/me | teacher / student |
+| /dashboard/teacher, /dashboard/student | per role |
+| /students/sections?class_name= | teacher |

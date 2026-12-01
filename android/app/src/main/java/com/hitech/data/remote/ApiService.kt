@@ -5,6 +5,7 @@ import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -70,4 +71,123 @@ interface ApiService {
 
     @DELETE("teachers/{id}")
     suspend fun deleteTeacher(@Path("id") id: String)
+
+    @GET("students/sections")
+    suspend fun studentSections(@Query("class_name") className: String): List<String>
+
+    // ---- attendance ----
+    @GET("attendance/class")
+    suspend fun attendanceRoster(
+        @Query("class_name") className: String,
+        @Query("section") section: String,
+        @Query("date") date: String,
+    ): RosterDto
+
+    @PUT("attendance/class")
+    suspend fun saveAttendance(@Body body: SaveAttendanceRequest)
+
+    @GET("attendance/report")
+    suspend fun attendanceReport(
+        @Query("class_name") className: String,
+        @Query("section") section: String,
+        @Query("month") month: String,
+    ): List<AttendanceReportRowDto>
+
+    @GET("attendance/me")
+    suspend fun myAttendance(@Query("month") month: String): AttendanceSummaryDto
+
+    @GET("attendance/student/{id}")
+    suspend fun studentAttendance(@Path("id") id: String, @Query("month") month: String): AttendanceSummaryDto
+
+    // ---- homework ----
+    @GET("homework")
+    suspend fun listHomework(
+        @Query("class_name") className: String?,
+        @Query("section") section: String?,
+    ): List<HomeworkDto>
+
+    @POST("homework")
+    suspend fun createHomework(@Body body: HomeworkRequest): HomeworkDto
+
+    @PUT("homework/{id}")
+    suspend fun updateHomework(@Path("id") id: String, @Body body: HomeworkRequest): HomeworkDto
+
+    @DELETE("homework/{id}")
+    suspend fun deleteHomework(@Path("id") id: String)
+
+    @GET("homework/me")
+    suspend fun myHomework(): List<HomeworkDto>
+
+    @POST("homework/{id}/done")
+    suspend fun setHomeworkDone(@Path("id") id: String, @Body body: DoneRequest)
+
+    // ---- notices ----
+    @GET("notices")
+    suspend fun notices(): List<NoticeDto>
+
+    @POST("notices")
+    suspend fun createNotice(@Body body: NoticeRequest): NoticeDto
+
+    @DELETE("notices/{id}")
+    suspend fun deleteNotice(@Path("id") id: String)
+
+    // ---- marks ----
+    @GET("marks/exams")
+    suspend fun exams(): List<String>
+
+    @GET("marks/class")
+    suspend fun markSheet(
+        @Query("class_name") className: String,
+        @Query("section") section: String,
+        @Query("exam") exam: String,
+        @Query("subject") subject: String,
+    ): MarkSheetDto
+
+    @PUT("marks/class")
+    suspend fun saveMarks(@Body body: SaveMarksRequest)
+
+    @GET("marks/me")
+    suspend fun myMarks(): ReportCardsDto
+
+    @GET("marks/student/{id}")
+    suspend fun studentMarks(@Path("id") id: String): ReportCardsDto
+
+    // ---- timetable ----
+    @GET("timetable")
+    suspend fun timetable(
+        @Query("class_name") className: String?,
+        @Query("section") section: String?,
+    ): TimetableDto
+
+    @PUT("timetable")
+    suspend fun saveTimetableDay(@Body body: SaveDayRequest): TimetableDto
+
+    // ---- fees ----
+    @GET("fees/me")
+    suspend fun myFees(): FeeStatusDto
+
+    @GET("fees/overview")
+    suspend fun feeOverview(
+        @Query("class_name") className: String?,
+        @Query("only_due") onlyDue: Boolean,
+    ): List<FeeRowDto>
+
+    @GET("fees/student/{id}")
+    suspend fun studentFees(@Path("id") id: String): FeeStatusDto
+
+    @PUT("fees/student/{id}")
+    suspend fun setFeeTotal(@Path("id") id: String, @Body body: FeeTotalRequest): FeeStatusDto
+
+    @POST("fees/student/{id}/payments")
+    suspend fun addPayment(@Path("id") id: String, @Body body: PaymentRequest): FeeStatusDto
+
+    @DELETE("fees/student/{id}/payments/{pid}")
+    suspend fun deletePayment(@Path("id") id: String, @Path("pid") paymentId: String): FeeStatusDto
+
+    // ---- dashboards ----
+    @GET("dashboard/teacher")
+    suspend fun teacherDashboard(): TeacherDashDto
+
+    @GET("dashboard/student")
+    suspend fun studentDashboard(): StudentDashDto
 }

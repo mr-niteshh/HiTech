@@ -1,0 +1,195 @@
+package com.hitech.ui.homework
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.hitech.data.remote.HomeworkDto
+import com.hitech.data.remote.HomeworkRequest
+import com.hitech.data.repository.SchoolRepository
+import com.hitech.domain.Resource
+import com.hitech.ui.attendance.DateStepper
+import com.hitech.ui.common.*
+import com.hitech.ui.theme.B
+import com.hitech.ui.theme.BDim
+import com.hitech.ui.theme.BType
+import com.hitech.utils.Dates
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class HwUi(val list: Load<List<HomeworkDto>> = Load(), val message: String? = null, val saving: Boolean = false, val saved: Boolean = false)
+
+@HiltViewModel
+class HomeworkViewModel @Inject constructor(private val repo: SchoolRepository) : ViewModel() {
+    private val _ui = MutableStateFlow(HwUi())
+    val ui: StateFlow<HwUi> = _ui.asStateFlow()
+
+    fun loadTeacher() {
+        viewModelScope.launch { _ui.update { it.copy(list = it.list.with(repo.homework(null, null))) } }
+    }
+
+    fun loadStudent() {
+        viewModelScope.launch { _ui.update { it.copy(list = it.list.with(repo.myHomework())) } }
+    }
+
+    fun toggle(h: HomeworkDto) {
+        val newDone = !(h.done ?: false)
+        _ui.update { s -> s.copy(list = s.list.map { l -> l.map { if (it.id == h.id) it.copy(done = newDone) else it } }) }
+        viewModelScope.launch {
+            val r = repo.setHomeworkDone(h.id, newDone)
+            if (r is Resource.Error) {
+                _ui.update { it.copy(message = r.message) }
+                loadStudent()
+            }
+        }
+    }
+
+    fun delete(h: HomeworkDto) {
+        viewModelScope.launch {
+            when (val r = repo.deleteHomework(h.id)) {
+                is Resource.Success -> { _ui.update { it.copy(message = "Homework deleted") }; loadTeacher() }
+                is Resource.Error -> _ui.update { it.copy(message = r.message) }
+            }
+        }
+    }
+
+    fun create(cls: String?, sec: String?, subject: String, title: String, desc: String, due: String, link: String) {
+        val err = when {
+            cls == null || sec == null -> "Pick a class and section"
+            subject.isBlank() -> "Subject is required"
+            title.isBlank() -> "Title is required"
+            !Dates.isValidDate(due) -> "Due date must look like 2026-12-31"
+            link.isNotBlank() && !link.trim().lowercase().startsWith("http") -> "Link must start with http:// or https://"
+            else -> null
+        }
+        if (err != null) { _ui.update { it.copy(message = err) }; return }
+        _ui.update { it.copy(saving = true) }
+        viewModelScope.launch {
+            val req = HomeworkRequest(cls!!, sec!!, subject.trim(), title.trim(), desc.trim(), due, link.trim().ifEmpty { null })
+            when (val r = repo.createHomework(req)) {
+                is Resource.Success -> _ui.update { it.copy(saving = false, saved = true) }
+                is Resource.Error -> _ui.update { it.copy(saving = false, message = r.message) }
+            }
+        }
+    }
+
+    fun consumeMessage() = _ui.update { it.copy(message = null) }
+}
+
+@Composable
+private fun HwCard(h: HomeworkDto, teacher: Boolean, onToggle: () -> Unit, onDelete: () -> Unit) {
+    val uri = LocalUriHandler.current
+    val done = h.done == true
+    BCard(fill = if (done) B.c.green.copy(alpha = 0.35f) else B.c.surface) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            BTag(h.subject, B.c.blue)
+            if (teacher) BTag("${h.className}-${h.section}", B.c.pink)
+            if (h.overdue && !done) BTag("Overdue", B.c.red)
+            if (done) BTag("Done", B.c.green)
+        }
+        BText(h.title, style = BType.h3, modifier = Modifier.padding(top = 8.dp))
+        if (h.description.isNotBlank()) BText(h.description, style = BType.small, color = B.c.muted, modifier = Modifier.padding(top = 4.dp))
+        BLabel("Due ${Dates.pretty(h.dueDate)}", Modifier.padding(top = 6.dp), color = B.c.ink)
+        if (teacher && h.doneCount != null) BLabel("${h.doneCount} students marked done", Modifier.padding(top = 2.dp))
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!h.attachmentUrl.isNullOrBlank()) BSmallButton("Open link", { runCatching { uri.openUri(h.attachmentUrl) } }, fill = B.c.blue)
+            if (teacher) BSmallButton("Delete", onDelete, fill = B.c.red)
+            else BSmallButton(if (done) "Mark not done" else "Mark done", onToggle, fill = if (done) B.c.surface else B.c.green)
+        }
+    }
+}
+
+@Composable
+fun TeacherHomeworkScreen(onBack: () -> Unit, onAdd: () -> Unit, vm: HomeworkViewModel = hiltViewModel()) {
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    var del by remember { mutableStateOf<HomeworkDto?>(null) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.loadTeacher() }
+    BScreen("Homework", onBack = onBack, snackbar = { Toast(ui.message, vm::consumeMessage) }) {
+        Column(Modifier.fillMaxSize().padding(horizontal = BDim.gutter)) {
+            Spacer(Modifier.height(12.dp))
+            BButton("+ Assign homework", onAdd, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.weight(1f)) {
+                LoadView(ui.list, vm::loadTeacher) { list ->
+                    if (list.isEmpty()) EmptyBox("No homework assigned yet.") else
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(list, key = { it.id }) { h -> HwCard(h, true, {}, { del = h }) }
+                        }
+                }
+            }
+        }
+    }
+    del?.let { h -> ConfirmDialog("Delete homework?", "\"${h.title}\" will be removed for all students.", "Delete", { del = null; vm.delete(h) }, { del = null }) }
+}
+
+@Composable
+fun HomeworkFormScreen(onBack: () -> Unit, vm: HomeworkViewModel = hiltViewModel()) {
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    val picker = rememberPicker()
+    val pui by picker.ui.collectAsStateWithLifecycle()
+    var subject by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf("") }
+    var desc by remember { mutableStateOf("") }
+    var link by remember { mutableStateOf("") }
+    var due by remember { mutableStateOf(Dates.shiftDays(Dates.today(), 1)) }
+    LaunchedEffect(ui.saved) { if (ui.saved) onBack() }
+    BScreen("Assign homework", onBack = onBack, snackbar = { Toast(ui.message, vm::consumeMessage) }) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(BDim.gutter), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            ClassPicker(vm = picker, allowAllSections = true)
+            BField(subject, { subject = it }, "Subject")
+            BField(title, { title = it }, "Title")
+            BField(desc, { desc = it }, "Description (optional)", singleLine = false, minLines = 3)
+            BLabel("Due date", color = B.c.ink)
+            DateStepper(due, { due = it })
+            BField(link, { link = it }, "Link (optional, http…)", keyboard = KeyboardType.Uri)
+            BButton("Assign", { vm.create(pui.cls, pui.sec, subject, title, desc, due, link) }, Modifier.fillMaxWidth(), loading = ui.saving)
+        }
+    }
+}
+
+@Composable
+fun StudentHomeworkScreen(onBack: () -> Unit, vm: HomeworkViewModel = hiltViewModel()) {
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.loadStudent() }
+    BScreen("Homework", onBack = onBack, snackbar = { Toast(ui.message, vm::consumeMessage) }) {
+        Box(Modifier.fillMaxSize().padding(horizontal = BDim.gutter).padding(top = 12.dp)) {
+            LoadView(ui.list, vm::loadStudent) { list ->
+                if (list.isEmpty()) EmptyBox("No homework. Enjoy!") else
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(list, key = { it.id }) { h -> HwCard(h, false, { vm.toggle(h) }, {}) }
+                    }
+            }
+        }
+    }
+}
