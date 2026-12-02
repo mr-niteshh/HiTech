@@ -43,6 +43,11 @@ import com.hitech.domain.model.Session
 import com.hitech.ui.attendance.MyAttendanceScreen
 import com.hitech.ui.attendance.TeacherAttendanceScreen
 import com.hitech.ui.common.BLabel
+import com.hitech.ui.common.WelcomeBanner
+import com.hitech.utils.Dates
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
 import com.hitech.ui.common.brutalBox
 import com.hitech.ui.fees.FeeDetailScreen
 import com.hitech.ui.fees.FeeOverviewScreen
@@ -118,6 +123,9 @@ fun MainShell(session: Session, onLogout: () -> Unit) {
     val open: (String) -> Unit = { nav.navigate(it) }
     val back: () -> Unit = { nav.popBackStack() }
     val idArg = listOf(navArgument("id") { type = NavType.StringType })
+    val greet: GreetingViewModel = hiltViewModel()
+    val showGreet by greet.show.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(session.userId) { greet.check(session.userId) }
 
     Row(Modifier.fillMaxSize().background(B.c.bg).statusBarsPadding().imePadding()) {
         if (wide && showNav) {
@@ -163,6 +171,13 @@ fun MainShell(session: Session, onLogout: () -> Unit) {
                         composable("student/{id}/fees", arguments = idArg) { FeeDetailScreen(back) }
                     }
                 }
+                WelcomeBanner(
+                    title = Dates.greeting() + ", " + session.fullName.substringBefore(' ') + "!",
+                    subtitle = "Welcome back to HiTech School",
+                    visible = showGreet,
+                    onDismiss = greet::dismiss,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 34.dp),
+                )
             }
             if (!wide && showNav) {
                 Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 14.dp, end = 14.dp + BDim.shadow, top = 4.dp, bottom = 6.dp + BDim.shadow)) {

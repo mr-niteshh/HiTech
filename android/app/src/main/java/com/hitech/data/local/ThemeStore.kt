@@ -24,6 +24,16 @@ class ThemeStore @Inject constructor(@ApplicationContext private val context: Co
         .catch { emit(androidx.datastore.preferences.core.emptyPreferences()) }
         .map { it[key] ?: "classic" }
 
+    private val greetKey = stringPreferencesKey("last_greeted")
+
+    val lastGreeted: Flow<String> = context.themeStore.data
+        .catch { emit(androidx.datastore.preferences.core.emptyPreferences()) }
+        .map { it[greetKey] ?: "" }
+
+    suspend fun markGreeted(value: String) {
+        context.themeStore.edit { it[greetKey] = value }
+    }
+
     suspend fun set(id: String) {
         context.themeStore.edit { it[key] = id }
     }

@@ -23,6 +23,16 @@ object Dates {
         return fmt("yyyy-MM-dd").format(c.time)
     }
 
+    /** Hour of day (0-23) in IST. */
+    fun hourNow(): Int = Calendar.getInstance(IST).get(Calendar.HOUR_OF_DAY)
+
+    fun greeting(): String = when (hourNow()) {
+        in 5..11 -> "Good morning"
+        in 12..16 -> "Good afternoon"
+        in 17..20 -> "Good evening"
+        else -> "Hello"
+    }
+
     fun month(date: String): String = date.take(7)
 
     fun shiftMonth(month: String, delta: Int): String {

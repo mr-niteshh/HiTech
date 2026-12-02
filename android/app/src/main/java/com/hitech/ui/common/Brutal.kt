@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.hitech.ui.theme.B
 import com.hitech.ui.theme.BDim
@@ -266,16 +267,14 @@ fun CenteredContent(modifier: Modifier = Modifier, fillHeight: Boolean = true, c
 @Composable
 fun BTopBar(title: String, onBack: (() -> Unit)? = null, actions: (@Composable () -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().background(B.c.header)) {
-        CenteredContent(Modifier.fillMaxWidth().heightIn(min = 46.dp), fillHeight = false) {
+        CenteredContent(Modifier.fillMaxWidth().heightIn(min = 38.dp), fillHeight = false) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = BDim.gutter, vertical = 5.dp),
+                Modifier.fillMaxWidth().padding(horizontal = BDim.gutter, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (onBack != null) {
-                    BSmallButton("←", onBack, Modifier.padding(end = 12.dp), fill = B.c.surface)
-                }
+                if (onBack != null) BBackButton(onBack, Modifier.padding(end = 10.dp))
                 Text(
-                    title.uppercase(), style = BType.h3, color = B.c.onHeader, maxLines = 1,
+                    title.uppercase(), style = BType.h3.copy(fontSize = 15.sp, lineHeight = 18.sp), color = B.c.onHeader, maxLines = 1,
                     modifier = Modifier.weight(1f),
                 )
                 if (actions != null) actions()
@@ -283,6 +282,21 @@ fun BTopBar(title: String, onBack: (() -> Unit)? = null, actions: (@Composable (
         }
         Box(Modifier.fillMaxWidth().height(BDim.border).background(B.c.ink))
     }
+}
+
+/** Round back button with a chevron, hard shadow and ink border. */
+@Composable
+fun BBackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val ink = B.c.ink
+    Box(
+        modifier
+            .size(32.dp)
+            .drawBehind { drawCircle(ink, radius = size.minDimension / 2f, center = Offset(size.width / 2f + 2.dp.toPx(), size.height / 2f + 2.dp.toPx())) }
+            .background(B.c.surface, androidx.compose.foundation.shape.CircleShape)
+            .border(2.dp, ink, androidx.compose.foundation.shape.CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text("‹", style = BType.h2.copy(fontSize = 22.sp, lineHeight = 22.sp), color = B.c.ink, modifier = Modifier.padding(bottom = 2.dp)) }
 }
 
 /** Standard screen: yellow title bar + scrollable-by-caller content, width capped on big screens. */
