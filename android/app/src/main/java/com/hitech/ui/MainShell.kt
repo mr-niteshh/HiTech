@@ -3,6 +3,7 @@ package com.hitech.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -103,11 +104,32 @@ private fun NavItem(tab: NavTab, selected: Boolean, onClick: () -> Unit, modifie
     ) {
         Box(
             Modifier
-                .background(if (selected) B.c.yellow else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(20.dp))
-                .border(if (selected) 2.dp else 0.dp, B.c.ink, RoundedCornerShape(20.dp))
+                .then(
+                    if (selected) Modifier.background(B.c.yellow, RoundedCornerShape(20.dp)).border(2.dp, B.c.ink, RoundedCornerShape(20.dp))
+                    else Modifier,
+                )
                 .padding(horizontal = 16.dp, vertical = 4.dp),
         ) { Icon(tab.icon, tab.label, tint = if (selected) B.c.onAccent else B.c.ink) }
         BLabel(tab.label, color = B.c.ink)
+    }
+}
+
+/** Phone bottom bar item: selected tab = yellow pill with icon + name, others = icon only. */
+@Composable
+private fun BottomItem(tab: NavTab, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        Modifier
+            .height(40.dp)
+            .then(if (selected) Modifier.background(B.c.yellow, shape).border(2.5.dp, B.c.ink, shape) else Modifier)
+            .clip(shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = if (selected) 14.dp else 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(tab.icon, tab.label, tint = if (selected) B.c.onAccent else B.c.ink)
+        if (selected) BLabel(tab.label, color = B.c.onAccent)
     }
 }
 
@@ -179,6 +201,12 @@ private fun ShellBody(session: Session, onLogout: () -> Unit, teacher: Boolean, 
                         composable("student/{id}/fees", arguments = idArg) { if (admin) FeeDetailScreen(back) else NoAccess(back) }
                     }
                 }
+                if (!wide && showNav) {
+                    Box(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(28.dp)
+                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, B.c.bg))),
+                    )
+                }
                 WelcomeBanner(
                     title = Dates.greeting() + ", " + session.fullName.substringBefore(' ') + "!",
                     subtitle = "Welcome back to HiTech School",
@@ -188,9 +216,13 @@ private fun ShellBody(session: Session, onLogout: () -> Unit, teacher: Boolean, 
                 )
             }
             if (!wide && showNav) {
-                Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 14.dp, end = 14.dp + BDim.shadow, top = 4.dp, bottom = 6.dp + BDim.shadow)) {
-                    Row(Modifier.fillMaxWidth().brutalBox(B.c.surface, B.c.ink, radius = 30.dp).padding(horizontal = 6.dp, vertical = 4.dp)) {
-                        tabs.forEach { NavItem(it, route == it.route, { nav.goTab(it.route) }, Modifier.weight(1f)) }
+                Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 18.dp, end = 18.dp + BDim.shadow, top = 2.dp, bottom = 8.dp + BDim.shadow)) {
+                    Row(
+                        Modifier.fillMaxWidth().brutalBox(B.c.surface, B.c.ink, radius = 30.dp).padding(horizontal = 6.dp, vertical = 5.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        tabs.forEach { BottomItem(it, route == it.route) { nav.goTab(it.route) } }
                     }
                 }
             }
