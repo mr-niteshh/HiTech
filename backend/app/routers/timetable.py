@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from ..common import DAYS, TimeStr, student_class
 from ..db import get_db
-from ..deps import get_current_user, require_teacher
+from ..deps import ensure_access, get_current_user, require_teacher
 from ..schemas import Section, Short
 
 router = APIRouter(prefix="/timetable", tags=["timetable"])
@@ -48,11 +48,14 @@ async def get_timetable(
         class_name, section = student_class(user)
     elif not class_name or not section:
         raise HTTPException(400, "class_name and section are required")
+    else:
+        ensure_access(user, class_name, section)
     return await load(class_name, section.upper())
 
 
-@router.put("", response_model=Timetable, dependencies=[Depends(require_teacher)])
-async def save_day(body: SaveDay):
+@router.put("", response_model=Timetable)
+async def save_day(body: SaveDay, user: dict = Depends(require_teacher)):
+    ensure_access(user, body.class_name, body.section)
     for p in body.periods:
         if p.end <= p.start:
             raise HTTPException(400, f"{p.subject}: end time must be after start time")

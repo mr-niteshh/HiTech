@@ -155,7 +155,7 @@ fun StudentDetailScreen(
                     BButton("Attendance", { onOpen(s.id, "attendance") }, Modifier.weight(1f), fill = B.c.green)
                     BButton("Marks", { onOpen(s.id, "marks") }, Modifier.weight(1f), fill = B.c.purple)
                 }
-                BButton("Fees", { onOpen(s.id, "fees") }, Modifier.fillMaxWidth(), fill = B.c.yellow)
+                if (LocalIsAdmin.current) BButton("Fees", { onOpen(s.id, "fees") }, Modifier.fillMaxWidth(), fill = B.c.yellow)
                 BSectionTitle("Manage")
                 BButton("Edit details", { onEdit(s.id) }, Modifier.fillMaxWidth(), fill = B.c.surface, enabled = !ui.busy)
                 BButton("Reset password", { showReset = true }, Modifier.fillMaxWidth(), fill = B.c.surface, enabled = !ui.busy)

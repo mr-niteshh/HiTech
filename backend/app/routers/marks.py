@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from ..common import class_students, pct
 from ..db import get_db
-from ..deps import get_current_user, require_teacher
+from ..deps import ensure_access, get_current_user, get_scoped_student, require_teacher
 from ..schemas import Section, Short, UserOut
 from ..utils import parse_oid, user_out
 
@@ -77,8 +77,9 @@ async def exams(_: dict = Depends(get_current_user)):
     return EXAMS
 
 
-@router.get("/class", response_model=MarkSheet, dependencies=[Depends(require_teacher)])
-async def get_sheet(class_name: str, section: str, exam: Exam, subject: str):
+@router.get("/class", response_model=MarkSheet)
+async def get_sheet(class_name: str, section: str, exam: Exam, subject: str, user: dict = Depends(require_teacher)):
+    ensure_access(user, class_name, section)
     db = get_db()
     students = await class_students(db, class_name, section.upper())
     ids = [str(s["_id"]) for s in students]
@@ -97,8 +98,9 @@ async def get_sheet(class_name: str, section: str, exam: Exam, subject: str):
     )
 
 
-@router.put("/class", dependencies=[Depends(require_teacher)])
-async def save_sheet(body: SaveMarks):
+@router.put("/class")
+async def save_sheet(body: SaveMarks, user: dict = Depends(require_teacher)):
+    ensure_access(user, body.class_name, body.section)
     db = get_db()
     allowed = {str(s["_id"]) for s in await class_students(db, body.class_name, body.section)}
     saved = 0
@@ -144,9 +146,7 @@ async def my_marks(user: dict = Depends(get_current_user)):
     return await build_cards(user)
 
 
-@router.get("/student/{student_id}", response_model=ReportCards, dependencies=[Depends(require_teacher)])
-async def student_marks(student_id: str):
-    s = await get_db().users.find_one({"_id": parse_oid(student_id), "role": "student"})
-    if not s:
-        raise HTTPException(404, "Student not found")
+@router.get("/student/{student_id}", response_model=ReportCards)
+async def student_marks(student_id: str, user: dict = Depends(require_teacher)):
+    s = await get_scoped_student(user, student_id)
     return await build_cards(s)

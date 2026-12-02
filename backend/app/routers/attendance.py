@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from ..common import DateStr, MonthStr, class_students, pct, today_ist, valid_date
 from ..db import get_db
-from ..deps import get_current_user, require_teacher
+from ..deps import ensure_access, get_current_user, get_scoped_student, require_teacher, student_filter
 from ..schemas import Section, Short
 from ..utils import parse_oid
 
@@ -71,8 +71,9 @@ class TodayStats(BaseModel):
     percent: float
 
 
-@router.get("/class", response_model=Roster, dependencies=[Depends(require_teacher)])
-async def get_class_attendance(class_name: str, section: str, date: str):
+@router.get("/class", response_model=Roster)
+async def get_class_attendance(class_name: str, section: str, date: str, user: dict = Depends(require_teacher)):
+    ensure_access(user, class_name, section)
     db = get_db()
     valid_date(date)
     students = await class_students(db, class_name, section.upper())
@@ -92,8 +93,9 @@ async def get_class_attendance(class_name: str, section: str, date: str):
     )
 
 
-@router.put("/class", dependencies=[Depends(require_teacher)])
-async def save_class_attendance(body: MarkRequest):
+@router.put("/class")
+async def save_class_attendance(body: MarkRequest, user: dict = Depends(require_teacher)):
+    ensure_access(user, body.class_name, body.section)
     db = get_db()
     valid_date(body.date)
     students = await class_students(db, body.class_name, body.section)
@@ -111,8 +113,9 @@ async def save_class_attendance(body: MarkRequest):
     return {"saved": saved}
 
 
-@router.get("/report", response_model=list[ReportRow], dependencies=[Depends(require_teacher)])
-async def monthly_report(class_name: str, section: str, month: MonthStr):
+@router.get("/report", response_model=list[ReportRow])
+async def monthly_report(class_name: str, section: str, month: MonthStr, user: dict = Depends(require_teacher)):
+    ensure_access(user, class_name, section)
     db = get_db()
     students = await class_students(db, class_name, section.upper())
     ids = [str(s["_id"]) for s in students]
@@ -164,13 +167,24 @@ async def my_attendance(month: Optional[MonthStr] = Query(None), user: dict = De
     return await _summary(str(user["_id"]), month or today_ist()[:7])
 
 
-@router.get("/student/{student_id}", response_model=MySummary, dependencies=[Depends(require_teacher)])
-async def student_attendance(student_id: str, month: Optional[MonthStr] = Query(None)):
+@router.get("/student/{student_id}", response_model=MySummary)
+async def student_attendance(student_id: str, month: Optional[MonthStr] = Query(None), user: dict = Depends(require_teacher)):
+    await get_scoped_student(user, student_id)
     return await _summary(str(parse_oid(student_id)), month or today_ist()[:7])
 
 
-@router.get("/today", response_model=TodayStats, dependencies=[Depends(require_teacher)])
-async def today_stats():
-    recs = await get_db().attendance.find({"date": today_ist()}).to_list(length=5000)
+@router.get("/today", response_model=TodayStats)
+async def today_route(user: dict = Depends(require_teacher)):
+    return await today_stats(user)
+
+
+async def today_stats(user: Optional[dict] = None) -> TodayStats:
+    q: dict = {"date": today_ist()}
+    if user is not None:
+        f = student_filter(user)
+        if f:
+            ids = [str(s["_id"]) for s in await get_db().users.find({"role": "student", **f}, {"_id": 1}).to_list(length=5000)]
+            q["student_id"] = {"$in": ids}
+    recs = await get_db().attendance.find(q).to_list(length=5000)
     present = sum(1 for r in recs if r["status"] in ("present", "late"))
     return TodayStats(marked=len(recs), present=present, percent=pct(present, len(recs)))

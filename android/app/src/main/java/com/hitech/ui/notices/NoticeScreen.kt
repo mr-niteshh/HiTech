@@ -119,13 +119,14 @@ fun NoticesScreen(teacher: Boolean, onBack: () -> Unit, vm: NoticeViewModel = hi
     if (showAdd) {
         var title by remember { mutableStateOf("") }
         var body by remember { mutableStateOf("") }
-        var cls by remember { mutableStateOf<String?>(null) }
+        val admin = LocalIsAdmin.current
+        var cls by remember { mutableStateOf<String?>(if (admin) null else ui.classes.firstOrNull()) }
         BDialog("New notice", { showAdd = false }, "Post", { vm.post(title, body, cls) }, confirmEnabled = !ui.saving) {
             BField(title, { title = it }, "Title")
             BField(body, { body = it }, "Message", singleLine = false, minLines = 3)
             BLabel("Send to", color = B.c.ink)
             androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { BChip("Whole school", cls == null, { cls = null }) }
+                if (admin) item { BChip("Whole school", cls == null, { cls = null }) }
                 items(ui.classes) { c -> BChip("Class $c", cls == c, { cls = c }, fill = B.c.pink) }
             }
         }

@@ -240,7 +240,7 @@ fun HomeworkFormScreen(onBack: () -> Unit, vm: HomeworkViewModel = hiltViewModel
     LaunchedEffect(ui.saved) { if (ui.saved) onBack() }
     BScreen("Assign homework", onBack = onBack, snackbar = { Toast(ui.message, vm::consumeMessage) }) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(BDim.gutter), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            ClassPicker(vm = picker, allowAllSections = true)
+            ClassPicker(vm = picker, allowAllSections = LocalIsAdmin.current)
             BField(subject, { subject = it }, "Subject")
             BField(title, { title = it }, "Title")
             BField(desc, { desc = it }, "Description (optional)", singleLine = false, minLines = 3)

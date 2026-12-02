@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from ..common import DateStr, opt, valid_date
 from ..db import get_db
-from ..deps import get_current_user, require_teacher
+from ..deps import get_current_user, require_admin
 from ..schemas import UserOut
 from ..utils import parse_oid, user_out
 
@@ -78,7 +78,7 @@ async def my_fees(user: dict = Depends(get_current_user)):
     return await _get(user)
 
 
-@router.get("/overview", response_model=list[FeeRow], dependencies=[Depends(require_teacher)])
+@router.get("/overview", response_model=list[FeeRow], dependencies=[Depends(require_admin)])
 async def overview(class_name: Optional[str] = None, only_due: bool = False, page: int = Query(1, ge=1)):
     db = get_db()
     q: dict = {"role": "student"}
@@ -102,12 +102,12 @@ async def overview(class_name: Optional[str] = None, only_due: bool = False, pag
     return rows
 
 
-@router.get("/student/{student_id}", response_model=FeeStatus, dependencies=[Depends(require_teacher)])
+@router.get("/student/{student_id}", response_model=FeeStatus, dependencies=[Depends(require_admin)])
 async def student_fees(student_id: str):
     return await _get(await _student(student_id))
 
 
-@router.put("/student/{student_id}", response_model=FeeStatus, dependencies=[Depends(require_teacher)])
+@router.put("/student/{student_id}", response_model=FeeStatus, dependencies=[Depends(require_admin)])
 async def set_total(student_id: str, body: TotalBody):
     s = await _student(student_id)
     await get_db().fees.update_one({"student_id": str(s["_id"])}, {"$set": {"total_fee": body.total_fee}}, upsert=True)
@@ -115,7 +115,7 @@ async def set_total(student_id: str, body: TotalBody):
 
 
 @router.post("/student/{student_id}/payments", response_model=FeeStatus, status_code=201,
-             dependencies=[Depends(require_teacher)])
+             dependencies=[Depends(require_admin)])
 async def add_payment(student_id: str, body: PaymentBody):
     s = await _student(student_id)
     valid_date(body.date)
@@ -125,7 +125,7 @@ async def add_payment(student_id: str, body: PaymentBody):
 
 
 @router.delete("/student/{student_id}/payments/{payment_id}", response_model=FeeStatus,
-               dependencies=[Depends(require_teacher)])
+               dependencies=[Depends(require_admin)])
 async def delete_payment(student_id: str, payment_id: str):
     s = await _student(student_id)
     await get_db().fees.update_one({"student_id": str(s["_id"])}, {"$pull": {"payments": {"id": payment_id}}})

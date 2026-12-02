@@ -77,6 +77,9 @@ interface ApiService {
     @DELETE("teachers/{id}")
     suspend fun deleteTeacher(@Path("id") id: String)
 
+    @GET("students/class-sections")
+    suspend fun classSections(): List<String>
+
     @GET("students/sections")
     suspend fun studentSections(@Query("class_name") className: String): List<String>
 

@@ -13,6 +13,7 @@ import javax.inject.Singleton
 @Singleton
 class SchoolRepository @Inject constructor(private val api: ApiService) {
 
+    suspend fun classSections() = safeApiCall { api.classSections() }
     suspend fun classes() = safeApiCall { api.studentClasses() }
     suspend fun sections(cls: String) = safeApiCall { api.studentSections(cls) }
 

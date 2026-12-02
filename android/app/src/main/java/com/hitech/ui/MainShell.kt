@@ -115,6 +115,14 @@ private fun NavItem(tab: NavTab, selected: Boolean, onClick: () -> Unit, modifie
 @Composable
 fun MainShell(session: Session, onLogout: () -> Unit) {
     val teacher = session.role == Role.TEACHER
+    val admin = !teacher || session.isAdmin
+    androidx.compose.runtime.CompositionLocalProvider(com.hitech.ui.common.LocalIsAdmin provides admin) {
+    ShellBody(session, onLogout, teacher, admin)
+    }
+}
+
+@Composable
+private fun ShellBody(session: Session, onLogout: () -> Unit, teacher: Boolean, admin: Boolean) {
     val tabs = if (teacher) teacherTabs else studentTabs
     val nav = rememberNavController()
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
@@ -152,12 +160,12 @@ fun MainShell(session: Session, onLogout: () -> Unit) {
                     composable("homework") {
                         if (teacher) TeacherHomeworkScreen(back, { nav.navigate("homework_new") }) else StudentHomeworkScreen(back)
                     }
-                    composable("fees") { if (teacher) FeeOverviewScreen(back, { nav.navigate("fees/$it") }) else FeeDetailScreen(back) }
+                    composable("fees") { if (!teacher) FeeDetailScreen(back) else if (admin) FeeOverviewScreen(back, { nav.navigate("fees/$it") }) else NoAccess(back) }
 
                     if (teacher) {
                         composable("homework_new") { HomeworkFormScreen(back) }
-                        composable("fees/{id}", arguments = idArg) { FeeDetailScreen(back) }
-                        composable("teachers") { TeachersScreen(session.userId, back) }
+                        composable("fees/{id}", arguments = idArg) { if (admin) FeeDetailScreen(back) else NoAccess(back) }
+                        composable("teachers") { if (admin) TeachersScreen(session.userId, back) else NoAccess(back) }
                         composable("students") {
                             StudentsScreen(onAdd = { nav.navigate("add_student") }, onOpen = { nav.navigate("student/$it") })
                         }
@@ -168,7 +176,7 @@ fun MainShell(session: Session, onLogout: () -> Unit) {
                         composable("student/{id}/edit", arguments = idArg) { StudentFormScreen(onBack = back) }
                         composable("student/{id}/marks", arguments = idArg) { ReportCardScreen(back) }
                         composable("student/{id}/attendance", arguments = idArg) { MyAttendanceScreen(back) }
-                        composable("student/{id}/fees", arguments = idArg) { FeeDetailScreen(back) }
+                        composable("student/{id}/fees", arguments = idArg) { if (admin) FeeDetailScreen(back) else NoAccess(back) }
                     }
                 }
                 WelcomeBanner(
@@ -190,3 +198,10 @@ fun MainShell(session: Session, onLogout: () -> Unit) {
     }
 }
 
+
+@Composable
+private fun NoAccess(onBack: () -> Unit) {
+    com.hitech.ui.common.BScreen("No access", onBack = onBack) {
+        com.hitech.ui.common.EmptyBox("Only the admin can open this section.")
+    }
+}

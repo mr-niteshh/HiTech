@@ -5,7 +5,7 @@ from pydantic import BaseModel
 
 from ..common import day_abbr, today_ist
 from ..db import get_db
-from ..deps import get_current_user, require_teacher
+from ..deps import get_current_user, is_admin, require_teacher, student_filter
 from . import attendance, homework, notices, timetable
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
@@ -34,10 +34,10 @@ class StudentDash(BaseModel):
 async def teacher_dash(user: dict = Depends(get_current_user)):
     db = get_db()
     return TeacherDash(
-        students=await db.users.count_documents({"role": "student"}),
-        teachers=await db.users.count_documents({"role": "teacher"}),
-        attendance_today=await attendance.today_stats(),
-        pending_homework=await db.homework.count_documents({"due_date": {"$gte": today_ist()}}),
+        students=await db.users.count_documents({"role": "student", **student_filter(user)}),
+        teachers=await db.users.count_documents({"role": "teacher"}) if is_admin(user) else 0,
+        attendance_today=await attendance.today_stats(user),
+        pending_homework=await db.homework.count_documents({"due_date": {"$gte": today_ist()}, **homework._list_filter(user)}),
         notices=await notices.latest_for(user, 3),
     )
 

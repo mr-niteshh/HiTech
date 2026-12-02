@@ -21,6 +21,8 @@ data class UserDto(
     @SerializedName("class_name") val className: String? = null,
     val section: String? = null,
     @SerializedName("parent_phone") val parentPhone: String? = null,
+    @SerializedName("is_admin") val isAdmin: Boolean? = null,
+    val classes: List<String>? = null,
 )
 
 data class TokenResponse(
@@ -73,7 +75,11 @@ data class TeacherCreateRequest(
     val password: String,
 )
 
-data class TeacherUpdateRequest(@SerializedName("is_active") val isActive: Boolean? = null)
+data class TeacherUpdateRequest(
+    @SerializedName("is_active") val isActive: Boolean? = null,
+    @SerializedName("is_admin") val isAdmin: Boolean? = null,
+    val classes: List<String>? = null,
+)
 
 // ===================================================================== school modules
 

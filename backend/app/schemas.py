@@ -43,6 +43,8 @@ class UserOut(BaseModel):
     section: Optional[str] = None
     parent_phone: Optional[str] = None
     created_at: Optional[datetime] = None
+    is_admin: Optional[bool] = None  # teachers only
+    classes: Optional[list[str]] = None  # teachers only, e.g. ["10-A"]
 
 
 class LoginRequest(BaseModel):
@@ -116,12 +118,19 @@ class BulkResult(BaseModel):
     errors: list[BulkError]
 
 
+ClassSection = Annotated[str, BeforeValidator(_upper), StringConstraints(pattern=r"^[A-Z0-9]{1,10}-[A-Z0-9]{1,10}$")]
+
+
 class TeacherCreate(BaseModel):
     full_name: Name
     username: Username
     password: TeacherPassword
+    is_admin: bool = False
+    classes: list[ClassSection] = Field(default_factory=list, max_length=60)
 
 
 class TeacherUpdate(BaseModel):
     full_name: Optional[Name] = None
     is_active: Optional[bool] = None
+    is_admin: Optional[bool] = None
+    classes: Optional[list[ClassSection]] = Field(None, max_length=60)

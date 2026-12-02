@@ -101,14 +101,14 @@ fun GreetingCard(hello: String, name: String, fill: Color) {
 }
 
 @Composable
-fun teacherTiles() = listOf(
+fun teacherTiles(admin: Boolean = true) = listOfNotNull(
     Tile("attendance", "Attendance", "📅") { B.c.green },
     Tile("homework", "Homework", "📚") { B.c.blue },
     Tile("marks", "Marks", "📝") { B.c.purple },
     Tile("timetable", "Timetable", "🕒") { B.c.orange },
     Tile("notices", "Notices", "📢") { B.c.pink },
-    Tile("fees", "Fees", "💰") { B.c.yellow },
-    Tile("teachers", "Teachers", "🧑‍🏫") { B.c.blue },
+    if (admin) Tile("fees", "Fees", "💰") { B.c.yellow } else null,
+    if (admin) Tile("teachers", "Teachers", "🧑‍🏫") { B.c.blue } else null,
 )
 
 @Composable
@@ -125,7 +125,7 @@ fun studentTiles() = listOf(
 fun MenuScreen(teacher: Boolean, onOpen: (String) -> Unit) {
     BScreen("Menu") {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(BDim.gutter)) {
-            TileGrid(if (teacher) teacherTiles() else studentTiles(), onOpen)
+            TileGrid(if (teacher) teacherTiles(com.hitech.ui.common.LocalIsAdmin.current) else studentTiles(), onOpen)
         }
     }
 }
@@ -151,7 +151,7 @@ fun TeacherDashboardScreen(name: String, onOpen: (String) -> Unit, vm: TeacherDa
                     BStat("Active homework", d.pendingHomework.toString(), B.c.orange, Modifier.weight(1f))
                 }
                 BSectionTitle("Quick actions")
-                TileGrid(teacherTiles(), onOpen)
+                TileGrid(teacherTiles(com.hitech.ui.common.LocalIsAdmin.current), onOpen)
                 BSectionTitle("Latest notices")
                 if (d.notices.isEmpty()) BCard { BText("No notices yet.") }
                 d.notices.forEach { NoticeCard(it, compact = true) }

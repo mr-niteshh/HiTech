@@ -32,6 +32,8 @@ async def bootstrap_admin() -> None:
             "username": data.username,
             "full_name": data.full_name,
             "role": "teacher",
+            "is_admin": True,
+            "classes": [],
             "is_active": True,
             "password_hash": await ahash(data.password),
             "created_at": now(),

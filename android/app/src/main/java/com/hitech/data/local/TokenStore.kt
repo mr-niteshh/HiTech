@@ -36,6 +36,7 @@ class TokenStore @Inject constructor(@ApplicationContext private val context: Co
         val USERNAME = stringPreferencesKey("username")
         val FULL_NAME = stringPreferencesKey("full_name")
         val ROLE = stringPreferencesKey("role")
+        val ADMIN = booleanPreferencesKey("is_admin")
         val REMEMBER = booleanPreferencesKey("remember")
     }
 
@@ -53,6 +54,7 @@ class TokenStore @Inject constructor(@ApplicationContext private val context: Co
                 username = p[K.USERNAME].orEmpty(),
                 fullName = p[K.FULL_NAME].orEmpty(),
                 role = role,
+                isAdmin = p[K.ADMIN] ?: true,
             )
         }
         .distinctUntilChanged()
@@ -65,6 +67,7 @@ class TokenStore @Inject constructor(@ApplicationContext private val context: Co
             it[K.USERNAME] = resp.user.username
             it[K.FULL_NAME] = resp.user.fullName
             it[K.ROLE] = resp.user.role
+            it[K.ADMIN] = resp.user.isAdmin ?: true
             it[K.REMEMBER] = remember
         }
     }
@@ -75,6 +78,7 @@ class TokenStore @Inject constructor(@ApplicationContext private val context: Co
             it[K.ACCESS] = resp.accessToken
             it[K.REFRESH] = resp.refreshToken
             it[K.FULL_NAME] = resp.user.fullName
+            resp.user.isAdmin?.let { a -> it[K.ADMIN] = a }
         }
     }
 

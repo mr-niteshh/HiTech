@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -56,6 +57,7 @@ data class TeachersUi(
     val dialogError: String? = null,
     val saving: Boolean = false,
     val created: Boolean = false,
+    val allClasses: List<String> = emptyList(),
 )
 
 @HiltViewModel
@@ -63,7 +65,31 @@ class TeachersViewModel @Inject constructor(private val repo: TeacherRepository)
     private val _ui = MutableStateFlow(TeachersUi())
     val ui: StateFlow<TeachersUi> = _ui.asStateFlow()
 
-    init { load() }
+    init { load(); loadClasses() }
+
+    private fun loadClasses() {
+        viewModelScope.launch {
+            (repo.classSections() as? Resource.Success)?.let { r -> _ui.update { it.copy(allClasses = r.data) } }
+        }
+    }
+
+    fun setAdmin(t: UserDto, admin: Boolean) {
+        viewModelScope.launch {
+            when (val r = repo.setAdmin(t.id, admin)) {
+                is Resource.Success -> load()
+                is Resource.Error -> _ui.update { it.copy(message = r.message) }
+            }
+        }
+    }
+
+    fun setClasses(t: UserDto, classes: List<String>) {
+        viewModelScope.launch {
+            when (val r = repo.setClasses(t.id, classes)) {
+                is Resource.Success -> { _ui.update { it.copy(message = "Classes saved") }; load() }
+                is Resource.Error -> _ui.update { it.copy(message = r.message) }
+            }
+        }
+    }
 
     fun load() {
         viewModelScope.launch {
@@ -119,6 +145,7 @@ fun TeachersScreen(currentUserId: String, onBack: () -> Unit, vm: TeachersViewMo
     val ui by vm.ui.collectAsStateWithLifecycle()
     var showAdd by remember { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<UserDto?>(null) }
+    var assign by remember { mutableStateOf<UserDto?>(null) }
 
     LaunchedEffect(ui.created) { if (ui.created) { showAdd = false; vm.resetDialog() } }
 
@@ -142,7 +169,13 @@ fun TeachersScreen(currentUserId: String, onBack: () -> Unit, vm: TeachersViewMo
                                     }
                                     BTag(if (t.isActive) "Active" else "Disabled", if (t.isActive) B.c.green else B.c.red)
                                 }
-                                if (!isMe) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (t.isAdmin == false) {
+                                    val cl = t.classes.orEmpty()
+                                    BLabel(if (cl.isEmpty()) "Classes: none assigned" else "Classes: " + cl.joinToString(", "), Modifier.padding(top = 6.dp))
+                                } else BLabel("Admin · all classes", Modifier.padding(top = 6.dp))
+                                if (!isMe) Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (t.isAdmin == false) BSmallButton("Classes", { assign = t }, fill = B.c.blue)
+                                    BSmallButton(if (t.isAdmin == false) "Make admin" else "Remove admin", { vm.setAdmin(t, t.isAdmin == false) }, fill = B.c.purple)
                                     BSmallButton(if (t.isActive) "Disable" else "Enable", { vm.setActive(t, !t.isActive) }, fill = B.c.orange)
                                     BSmallButton("Remove", { toDelete = t }, fill = B.c.red)
                                 }
@@ -158,11 +191,30 @@ fun TeachersScreen(currentUserId: String, onBack: () -> Unit, vm: TeachersViewMo
         var name by remember { mutableStateOf("") }
         var username by remember { mutableStateOf("") }
         var password by remember { mutableStateOf("") }
-        BDialog("Add teacher (full admin)", { showAdd = false; vm.resetDialog() }, "Add", { vm.create(name, username, password) }, confirmEnabled = !ui.saving) {
+        BDialog("Add teacher (assign classes after)", { showAdd = false; vm.resetDialog() }, "Add", { vm.create(name, username, password) }, confirmEnabled = !ui.saving) {
             BField(name, { name = it }, "Full name")
             BField(username, { username = it }, "Username")
             BField(password, { password = it }, "Password (min 8 chars)", password = true)
             ui.dialogError?.let { BText(it, style = BType.small, color = B.c.red) }
+        }
+    }
+
+    assign?.let { t ->
+        var picked by remember(t.id) { mutableStateOf(t.classes.orEmpty().toSet()) }
+        var manual by remember(t.id) { mutableStateOf("") }
+        val options = (ui.allClasses + picked).distinct().sorted()
+        BDialog("Classes for ${t.fullName}", { assign = null }, "Save", { vm.setClasses(t, picked.toList().sorted()); assign = null }) {
+            BLabel("Tap to select")
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(options) { c ->
+                    BChip(c, c in picked, { picked = if (c in picked) picked - c else picked + c }, fill = B.c.blue)
+                }
+            }
+            BField(manual, { manual = it.uppercase() }, "Add manually, e.g. 9-B")
+            BSmallButton("Add", {
+                val v = manual.trim()
+                if (Regex("^[A-Z0-9]{1,10}-[A-Z0-9]{1,10}$").matches(v)) { picked = picked + v; manual = "" }
+            }, fill = B.c.green)
         }
     }
 

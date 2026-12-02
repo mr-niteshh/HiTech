@@ -17,7 +17,15 @@ class TeacherRepository @Inject constructor(private val api: ApiService) {
         safeApiCall { api.createTeacher(TeacherCreateRequest(fullName, username, password)) }
 
     suspend fun setActive(id: String, active: Boolean): Resource<UserDto> =
-        safeApiCall { api.updateTeacher(id, TeacherUpdateRequest(active)) }
+        safeApiCall { api.updateTeacher(id, TeacherUpdateRequest(isActive = active)) }
+
+    suspend fun setAdmin(id: String, admin: Boolean): Resource<UserDto> =
+        safeApiCall { api.updateTeacher(id, TeacherUpdateRequest(isAdmin = admin)) }
+
+    suspend fun setClasses(id: String, classes: List<String>): Resource<UserDto> =
+        safeApiCall { api.updateTeacher(id, TeacherUpdateRequest(classes = classes)) }
+
+    suspend fun classSections(): Resource<List<String>> = safeApiCall { api.classSections() }
 
     suspend fun delete(id: String): Resource<Unit> = safeApiCall { api.deleteTeacher(id) }
 }

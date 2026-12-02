@@ -31,6 +31,8 @@ def user_out(doc: dict) -> UserOut:
         section=doc.get("section"),
         parent_phone=doc.get("parent_phone"),
         created_at=doc.get("created_at"),
+        is_admin=(doc.get("is_admin", True) if doc["role"] == "teacher" else None),
+        classes=(doc.get("classes", []) if doc["role"] == "teacher" else None),
     )
 
 

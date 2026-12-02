@@ -19,6 +19,7 @@ data class Session(
     val username: String,
     val fullName: String,
     val role: Role,
+    val isAdmin: Boolean = true,
 )
 
 data class Credentials(val username: String, val password: String)
