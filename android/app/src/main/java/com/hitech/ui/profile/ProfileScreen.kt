@@ -63,6 +63,16 @@ fun ProfileScreen(onLogout: () -> Unit, vm: ProfileViewModel = hiltViewModel()) 
                     user.parentPhone?.let { BText("Parent phone: $it", style = BType.small, color = B.c.onAccent) }
                 }
 
+                BSectionTitle("Theme")
+                val themeVm: com.hitech.ui.theme.ThemeViewModel = hiltViewModel()
+                val themeId by themeVm.theme.collectAsStateWithLifecycle()
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(com.hitech.ui.theme.ThemeOptions) { t ->
+                        val sw = com.hitech.ui.theme.paletteFor(t.id, false).header
+                        BChip(t.label, themeId == t.id, { themeVm.set(t.id) }, fill = if (t.id == "classic") B.c.yellow else sw)
+                    }
+                }
+
                 BSectionTitle("Change password")
                 BField(old, { old = it }, "Current password", password = true)
                 BField(new, { new = it }, "New password", password = true)

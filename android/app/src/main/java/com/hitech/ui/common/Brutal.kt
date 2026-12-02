@@ -265,7 +265,7 @@ fun CenteredContent(modifier: Modifier = Modifier, fillHeight: Boolean = true, c
 
 @Composable
 fun BTopBar(title: String, onBack: (() -> Unit)? = null, actions: (@Composable () -> Unit)? = null) {
-    Column(Modifier.fillMaxWidth().background(B.c.purple)) {
+    Column(Modifier.fillMaxWidth().background(B.c.header)) {
         CenteredContent(Modifier.fillMaxWidth().heightIn(min = 46.dp), fillHeight = false) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = BDim.gutter, vertical = 5.dp),
@@ -275,7 +275,7 @@ fun BTopBar(title: String, onBack: (() -> Unit)? = null, actions: (@Composable (
                     BSmallButton("←", onBack, Modifier.padding(end = 12.dp), fill = B.c.surface)
                 }
                 Text(
-                    title.uppercase(), style = BType.h3, color = B.c.onAccent, maxLines = 1,
+                    title.uppercase(), style = BType.h3, color = B.c.onHeader, maxLines = 1,
                     modifier = Modifier.weight(1f),
                 )
                 if (actions != null) actions()

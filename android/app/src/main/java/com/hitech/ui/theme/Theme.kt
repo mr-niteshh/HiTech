@@ -28,8 +28,8 @@ private val BrutalTypography = Typography(
 )
 
 @Composable
-fun HiTechTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    val colors = if (darkTheme) DarkBrutal else LightBrutal
+fun HiTechTheme(themeId: String = "classic", content: @Composable () -> Unit) {
+    val colors = paletteFor(themeId, isSystemInDarkTheme())
     CompositionLocalProvider(LocalBrutal provides colors) {
         MaterialTheme(colorScheme = scheme(colors), typography = BrutalTypography, content = content)
     }
