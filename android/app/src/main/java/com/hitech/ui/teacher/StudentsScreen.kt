@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -61,8 +62,8 @@ fun StudentsScreen(onAdd: () -> Unit, onOpen: (String) -> Unit, vm: StudentsView
                         if (ui.search.isBlank() && ui.classFilter == null) "No students yet.\nTap + Add student." else "No students match your search."
                     )
                     else -> LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(ui.items, key = { it.id }) { s ->
-                            BCard(fill = B.c.surface, onClick = { onOpen(s.id) }, padding = 10.dp) {
+                        itemsIndexed(ui.items, key = { _, x -> x.id }) { i, s ->
+                            BCard(Modifier.rise(i), fill = B.c.surface, onClick = { onOpen(s.id) }, padding = 10.dp) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         BText(s.fullName, style = BType.bodyBold, maxLines = 1)

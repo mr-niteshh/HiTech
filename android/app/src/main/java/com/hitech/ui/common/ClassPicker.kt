@@ -80,6 +80,7 @@ fun ClassPicker(
     modifier: Modifier = Modifier,
     allowAllSections: Boolean = false,
     sectionRow: Boolean = true,
+    compact: Boolean = false,
     vm: ClassPickerViewModel,
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -88,6 +89,15 @@ fun ClassPicker(
         when {
             ui.loading -> BLabel("Loading classes…")
             ui.classes.isEmpty() -> BText("No students yet. Add students first to create classes.", color = B.c.muted)
+            compact -> {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    items(ui.classes) { c -> BChip(c, ui.cls == c, { vm.selectClass(c) }, fill = B.c.blue) }
+                    if (sectionRow && ui.sections.isNotEmpty()) {
+                        item { BText("·", color = B.c.muted) }
+                        items(ui.sections) { s -> BChip(s, ui.sec == s, { vm.selectSection(s) }, fill = B.c.pink) }
+                    }
+                }
+            }
             else -> {
                 BLabel("Class")
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(end = 8.dp)) {

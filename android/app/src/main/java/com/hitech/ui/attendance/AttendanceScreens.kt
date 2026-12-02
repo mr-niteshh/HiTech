@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -31,20 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hitech.data.remote.AttendanceSummaryDto
-import com.hitech.ui.common.BButton
-import com.hitech.ui.common.BCard
-import com.hitech.ui.common.BChip
-import com.hitech.ui.common.BLabel
-import com.hitech.ui.common.BProgress
-import com.hitech.ui.common.BScreen
-import com.hitech.ui.common.BSmallButton
-import com.hitech.ui.common.BTag
-import com.hitech.ui.common.BText
-import com.hitech.ui.common.ClassPicker
-import com.hitech.ui.common.EmptyBox
-import com.hitech.ui.common.LoadView
-import com.hitech.ui.common.Toast
-import com.hitech.ui.common.rememberPicker
+import com.hitech.ui.common.*
 import com.hitech.ui.theme.B
 import com.hitech.ui.theme.BDim
 import com.hitech.ui.theme.BType
@@ -92,14 +81,14 @@ fun TeacherAttendanceScreen(onBack: () -> Unit) {
     val pui by picker.ui.collectAsStateWithLifecycle()
     BScreen("Attendance", onBack = onBack) {
         Column(Modifier.fillMaxSize().padding(horizontal = BDim.gutter)) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BChip("Mark", tab == 0, { tab = 0 })
                 BChip("Monthly report", tab == 1, { tab = 1 })
             }
-            Spacer(Modifier.height(12.dp))
-            ClassPicker(vm = picker)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
+            ClassPicker(vm = picker, compact = true)
+            Spacer(Modifier.height(10.dp))
             if (pui.cls == null || pui.sec == null) {
                 if (!pui.loading) EmptyBox("Pick a class to continue.")
             } else if (tab == 0) {
@@ -118,53 +107,84 @@ private fun MarkTab(cls: String, sec: String, vm: MarkAttendanceViewModel = hilt
 
     Column(Modifier.fillMaxSize()) {
         DateStepper(ui.date, vm::setDate)
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
         Box(Modifier.weight(1f).fillMaxWidth()) {
             LoadView(ui.roster, { vm.load(cls, sec) }) { roster ->
                 if (roster.isEmpty()) {
                     EmptyBox("No students in Class $cls-$sec.")
                 } else {
+                    val present = roster.count { ui.status[it.studentId] == "present" }
+                    val absent = roster.count { ui.status[it.studentId] == "absent" }
+                    val late = roster.count { ui.status[it.studentId] == "late" }
+                    val marked = present + absent + late
                     Column(Modifier.fillMaxSize()) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 10.dp)) {
-                            BSmallButton("Mark all present", { vm.markAll("present") }, fill = B.c.green)
-                            BSmallButton("Mark all absent", { vm.markAll("absent") }, fill = B.c.red)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CountTile("Present", present, B.c.green, Modifier.weight(1f))
+                            CountTile("Absent", absent, B.c.red, Modifier.weight(1f))
+                            CountTile("Late", late, B.c.orange, Modifier.weight(1f))
+                            CountTile("Pending", roster.size - marked, B.c.surface, Modifier.weight(1f))
                         }
-                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(roster, key = { it.studentId }) { s ->
+                        Spacer(Modifier.height(4.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 10.dp)) {
+                            BSmallButton("All present", { vm.markAll("present") }, Modifier.weight(1f), fill = B.c.green)
+                            BSmallButton("All absent", { vm.markAll("absent") }, Modifier.weight(1f), fill = B.c.red)
+                        }
+                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            itemsIndexed(roster, key = { _, x -> x.studentId }) { idx, s ->
                                 val st = ui.status[s.studentId]
-                                BCard(fill = B.c.surface, padding = 10.dp) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                BCard(Modifier.rise(idx), fill = B.c.surface, padding = 8.dp) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Column(Modifier.weight(1f)) {
                                             BText(s.fullName, style = BType.bodyBold, maxLines = 1)
                                             BLabel("Roll ${s.rollNo}")
                                         }
-                                    }
-                                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        StatusBtn("P", "present", st, B.c.green, Modifier.weight(1f)) { vm.set(s.studentId, "present") }
-                                        StatusBtn("A", "absent", st, B.c.red, Modifier.weight(1f)) { vm.set(s.studentId, "absent") }
-                                        StatusBtn("L", "late", st, B.c.orange, Modifier.weight(1f)) { vm.set(s.studentId, "late") }
+                                        StatusBtn("P", "present", st, B.c.green, Modifier.width(40.dp)) { vm.set(s.studentId, "present") }
+                                        StatusBtn("A", "absent", st, B.c.red, Modifier.width(40.dp)) { vm.set(s.studentId, "absent") }
+                                        StatusBtn("L", "late", st, B.c.orange, Modifier.width(40.dp)) { vm.set(s.studentId, "late") }
                                     }
                                 }
                             }
+                            if (roster.size < 4) {
+                                item {
+                                    BText(
+                                        "Only ${roster.size} student${if (roster.size == 1) "" else "s"} in $cls-$sec.\nAdd more from the Students tab.",
+                                        style = BType.small, color = B.c.muted, align = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                                    )
+                                }
+                            }
                         }
-                        val marked = roster.count { ui.status[it.studentId] != null }
-                        BText("$marked / ${roster.size} marked", style = BType.small, color = B.c.muted, modifier = Modifier.padding(vertical = 6.dp))
-                        BButton("Save attendance", vm::save, Modifier.fillMaxWidth(), loading = ui.saving)
+                        BDock {
+                            Column {
+                                BText("$marked / ${roster.size}", style = BType.bodyBold)
+                                BLabel("marked")
+                            }
+                            BButton("Save attendance", vm::save, Modifier.weight(1f), loading = ui.saving, flat = true)
+                        }
                     }
                 }
             }
-            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 70.dp)) { Toast(ui.message, vm::consumeMessage) }
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 84.dp)) { Toast(ui.message, vm::consumeMessage) }
         }
+    }
+}
+
+@Composable
+private fun CountTile(label: String, value: Int, fill: Color, modifier: Modifier) {
+    BCard(modifier, fill = fill, padding = 6.dp) {
+        BText(value.toString(), style = BType.h2, color = B.c.onAccent)
+        BLabel(label, color = B.c.onAccent)
     }
 }
 
 @Composable
 private fun StatusBtn(letter: String, value: String, current: String?, fill: Color, modifier: Modifier, onClick: () -> Unit) {
     val selected = current == value
+    val bg by androidx.compose.animation.animateColorAsState(if (selected) fill else B.c.surface, androidx.compose.animation.core.tween(160), label = "st")
     Box(
         modifier
-            .height(40.dp)
-            .background(if (selected) fill else B.c.surface, RoundedCornerShape(8.dp))
+            .height(34.dp)
+            .background(bg, RoundedCornerShape(8.dp))
             .androidBorder(selected)
             .clickableNoRipple(onClick),
         contentAlignment = Alignment.Center,
@@ -216,7 +236,7 @@ fun MyAttendanceScreen(onBack: () -> Unit, vm: MyAttendanceViewModel = hiltViewM
 private fun SummaryContent(d: AttendanceSummaryDto, month: String, onMonth: (String) -> Unit) {
     BCard(fill = if (d.warning) B.c.red else B.c.green) {
         BLabel("Overall attendance", color = B.c.onAccent)
-        BText(if (d.total == 0) "–" else "${d.percent.clean()}%", style = BType.big, color = B.c.onAccent)
+        BText(if (d.total == 0) "–" else "${animatedNumber(d.percent.toFloat()).toDouble().clean()}%", style = BType.big, color = B.c.onAccent)
         BText(
             when {
                 d.total == 0 -> "No attendance recorded yet."

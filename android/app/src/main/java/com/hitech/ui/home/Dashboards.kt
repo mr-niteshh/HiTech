@@ -69,10 +69,10 @@ data class Tile(val route: String, val label: String, val glyph: String, val col
 fun TileGrid(tiles: List<Tile>, onOpen: (String) -> Unit) {
     val cols = if (LocalConfiguration.current.screenWidthDp >= 600) 3 else 2
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        tiles.chunked(cols).forEach { row ->
+        tiles.chunked(cols).forEachIndexed { rowIdx, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { t ->
-                    BCard(Modifier.weight(1f), fill = t.color(), onClick = { onOpen(t.route) }) {
+                row.forEachIndexed { col, t ->
+                    BCard(Modifier.weight(1f).pop(rowIdx * cols + col), fill = t.color(), onClick = { onOpen(t.route) }) {
                         Text(t.glyph, style = BType.big.copy(fontSize = 26.sp, lineHeight = 30.sp))
                         Spacer(Modifier.height(6.dp))
                         BText(t.label.uppercase(), style = BType.h3.copy(fontSize = 13.sp), color = B.c.onAccent)
@@ -182,7 +182,7 @@ fun StudentDashboardScreen(name: String, onOpen: (String) -> Unit, vm: StudentDa
                                 style = BType.small, color = B.c.onAccent,
                             )
                         }
-                        BText(if (d.attendanceTotal == 0) "–" else "${d.attendancePercent.clean()}%", style = BType.h1, color = B.c.onAccent)
+                        BText(if (d.attendanceTotal == 0) "–" else "${animatedNumber(d.attendancePercent.toFloat()).toDouble().clean()}%", style = BType.h1, color = B.c.onAccent)
                     }
                     if (d.attendanceTotal > 0) BProgress((d.attendancePercent / 100).toFloat(), Modifier.padding(top = 8.dp), fill = B.c.surface)
                 }

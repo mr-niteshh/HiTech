@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,7 +31,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,11 +102,12 @@ fun BCard(
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val press = onClick != null && pressed
+    val sink by animateDpAsState(if (press) 3.dp else 0.dp, tween(80), label = "cardPress")
     val base = modifier
         .fillMaxWidth()
         .padding(end = BDim.shadow, bottom = BDim.shadow) // room for the shadow
-        .offset { if (press) IntOffset(3.dp.roundToPx(), 3.dp.roundToPx()) else IntOffset.Zero }
-        .brutalBox(fill, ink, shadow = if (press) 1.dp else BDim.shadow)
+        .offset { IntOffset(sink.roundToPx(), sink.roundToPx()) }
+        .brutalBox(fill, ink, shadow = BDim.shadow - sink)
     val clickable = if (onClick != null) {
         base.clickable(interactionSource = source, indication = null, onClick = onClick)
     } else base
@@ -144,17 +152,20 @@ fun BButton(
     fill: Color = B.c.yellow,
     enabled: Boolean = true,
     loading: Boolean = false,
+    flat: Boolean = false, // no shadow: used inside a BDock
 ) {
     val ink = B.c.ink
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val press = pressed && enabled && !loading
+    val press = pressed && enabled && !loading && !flat
+    val sink by animateDpAsState(if (press) 4.dp else 0.dp, tween(80), label = "btnPress")
     val bg = if (enabled) fill else B.c.muted.copy(alpha = 0.35f)
+    val room = if (flat) 0.dp else BDim.shadow
     Box(
         modifier
-            .padding(end = BDim.shadow, bottom = BDim.shadow)
-            .offset { if (press) IntOffset(4.dp.roundToPx(), 4.dp.roundToPx()) else IntOffset.Zero }
-            .brutalBox(bg, ink, shadow = if (press) 0.dp else BDim.shadow)
+            .padding(end = room, bottom = room)
+            .offset { IntOffset(sink.roundToPx(), sink.roundToPx()) }
+            .brutalBox(bg, ink, shadow = if (flat) 0.dp else BDim.shadow - sink)
             .clickable(
                 interactionSource = source, indication = null, enabled = enabled && !loading, onClick = onClick,
             )
@@ -167,6 +178,19 @@ fun BButton(
         } else {
             Text(text.uppercase(), style = BType.button, color = B.c.onAccent, textAlign = TextAlign.Center)
         }
+    }
+}
+
+/** Floating bottom bar for a screen's main action (e.g. Save): clear of the gesture bar, shadow fully visible. */
+@Composable
+fun BDock(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    Box(modifier.fillMaxWidth().padding(top = 6.dp, end = BDim.shadow, bottom = BDim.shadow)) {
+        Row(
+            Modifier.fillMaxWidth().brutalBox(B.c.surface, B.c.ink, radius = 16.dp).padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            content = content,
+        )
     }
 }
 
@@ -311,7 +335,11 @@ fun BScreen(
 ) {
     Column(modifier.fillMaxSize().background(B.c.bg)) {
         BTopBar(title, onBack, actions)
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        val hasBar = LocalHasBottomBar.current
+        Box(
+            Modifier.weight(1f).fillMaxWidth()
+                .then(if (hasBar) Modifier else Modifier.navigationBarsPadding().padding(bottom = 10.dp)),
+        ) {
             CenteredContent(Modifier.fillMaxSize(), content = content)
             if (snackbar != null) Box(Modifier.align(Alignment.BottomCenter).padding(12.dp)) { snackbar() }
         }
@@ -320,7 +348,7 @@ fun BScreen(
 
 @Composable
 fun BProgress(fraction: Float, modifier: Modifier = Modifier, fill: Color = B.c.green) {
-    val f = fraction.coerceIn(0f, 1f)
+    val f = animatedNumber(fraction.coerceIn(0f, 1f))
     Box(
         modifier
             .fillMaxWidth()

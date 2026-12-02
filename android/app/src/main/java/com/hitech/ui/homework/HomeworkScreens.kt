@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -214,7 +215,7 @@ fun TeacherHomeworkScreen(onBack: () -> Unit, onAdd: () -> Unit, vm: HomeworkVie
                 LoadView(ui.list, vm::loadTeacher) { list ->
                     if (list.isEmpty()) EmptyBox("No homework assigned yet.") else
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(list, key = { it.id }) { h -> HwCard(h, true, {}, { del = h }, { vm.openAttachment(context, h) }) }
+                            itemsIndexed(list, key = { _, x -> x.id }) { i, h -> Box(Modifier.rise(i)) { HwCard(h, true, {}, { del = h }, { vm.openAttachment(context, h) }) } }
                         }
                 }
             }
@@ -281,7 +282,7 @@ fun StudentHomeworkScreen(onBack: () -> Unit, vm: HomeworkViewModel = hiltViewMo
             LoadView(ui.list, vm::loadStudent) { list ->
                 if (list.isEmpty()) EmptyBox("No homework. Enjoy!") else
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(list, key = { it.id }) { h -> HwCard(h, false, { vm.toggle(h) }, {}, { vm.openAttachment(context, h) }) }
+                        itemsIndexed(list, key = { _, x -> x.id }) { i, h -> Box(Modifier.rise(i)) { HwCard(h, false, { vm.toggle(h) }, {}, { vm.openAttachment(context, h) }) } }
                     }
             }
         }

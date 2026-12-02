@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -110,7 +111,7 @@ fun NoticesScreen(teacher: Boolean, onBack: () -> Unit, vm: NoticeViewModel = hi
                 LoadView(ui.list, { vm.load(teacher) }) { list ->
                     if (list.isEmpty()) EmptyBox("No notices yet.") else
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(list, key = { it.id }) { n -> NoticeCard(n, if (teacher) ({ del = n }) else null) }
+                            itemsIndexed(list, key = { _, x -> x.id }) { i, n -> Box(Modifier.rise(i)) { NoticeCard(n, if (teacher) ({ del = n }) else null) } }
                         }
                 }
             }

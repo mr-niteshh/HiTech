@@ -25,6 +25,20 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.animateContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -114,22 +128,28 @@ private fun NavItem(tab: NavTab, selected: Boolean, onClick: () -> Unit, modifie
     }
 }
 
-/** Phone bottom bar item: selected tab = yellow pill with icon + name, others = icon only. */
+/** Phone bottom bar item: the selected tab morphs into a yellow pill with icon + name, others are icon only. */
 @Composable
 private fun BottomItem(tab: NavTab, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(22.dp)
+    val bg by animateColorAsState(if (selected) B.c.yellow else androidx.compose.ui.graphics.Color.Transparent, tween(220), label = "navBg")
+    val bd by animateColorAsState(if (selected) B.c.ink else androidx.compose.ui.graphics.Color.Transparent, tween(220), label = "navBd")
+    val pad by animateDpAsState(if (selected) 14.dp else 12.dp, tween(220), label = "navPad")
     Row(
         Modifier
             .height(40.dp)
-            .then(if (selected) Modifier.background(B.c.yellow, shape).border(2.5.dp, B.c.ink, shape) else Modifier)
+            .animateContentSize(spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow))
+            .background(bg, shape)
+            .border(2.5.dp, bd, shape)
             .clip(shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = if (selected) 14.dp else 12.dp),
+            .padding(horizontal = pad),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(tab.icon, tab.label, tint = if (selected) B.c.onAccent else B.c.ink)
-        if (selected) BLabel(tab.label, color = B.c.onAccent)
+        AnimatedVisibility(selected, enter = expandHorizontally() + fadeIn(tween(220)), exit = shrinkHorizontally() + fadeOut(tween(120))) {
+            BLabel(tab.label, Modifier.padding(start = 6.dp), color = B.c.onAccent)
+        }
     }
 }
 
@@ -139,7 +159,7 @@ fun MainShell(session: Session, onLogout: () -> Unit) {
     val teacher = session.role == Role.TEACHER
     val admin = !teacher || session.isAdmin
     androidx.compose.runtime.CompositionLocalProvider(com.hitech.ui.common.LocalIsAdmin provides admin) {
-    ShellBody(session, onLogout, teacher, admin)
+        ShellBody(session, onLogout, teacher, admin)
     }
 }
 
@@ -150,6 +170,7 @@ private fun ShellBody(session: Session, onLogout: () -> Unit, teacher: Boolean, 
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     val showNav = tabs.any { it.route == route }
     val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val tabRoutes = tabs.map { it.route }
     val open: (String) -> Unit = { nav.navigate(it) }
     val back: () -> Unit = { nav.popBackStack() }
     val idArg = listOf(navArgument("id") { type = NavType.StringType })
@@ -169,7 +190,18 @@ private fun ShellBody(session: Session, onLogout: () -> Unit, teacher: Boolean, 
         }
         Column(Modifier.weight(1f).fillMaxHeight()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                NavHost(nav, startDestination = "home", modifier = Modifier.fillMaxSize()) {
+                androidx.compose.runtime.CompositionLocalProvider(com.hitech.ui.common.LocalHasBottomBar provides (showNav && !wide)) {
+                NavHost(
+                    nav, startDestination = "home", modifier = Modifier.fillMaxSize(),
+                    enterTransition = {
+                        val tabToTab = initialState.destination.route in tabRoutes && targetState.destination.route in tabRoutes
+                        if (tabToTab) fadeIn(tween(220))
+                        else fadeIn(tween(220)) + slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 10 }
+                    },
+                    exitTransition = { fadeOut(tween(160)) },
+                    popEnterTransition = { fadeIn(tween(220)) },
+                    popExitTransition = { fadeOut(tween(160)) + slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 10 } },
+                ) {
                     composable("home") {
                         if (teacher) TeacherDashboardScreen(session.fullName, open) else StudentDashboardScreen(session.fullName, open)
                     }
@@ -200,6 +232,7 @@ private fun ShellBody(session: Session, onLogout: () -> Unit, teacher: Boolean, 
                         composable("student/{id}/attendance", arguments = idArg) { MyAttendanceScreen(back) }
                         composable("student/{id}/fees", arguments = idArg) { if (admin) FeeDetailScreen(back) else NoAccess(back) }
                     }
+                }
                 }
                 if (!wide && showNav) {
                     Box(
