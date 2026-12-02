@@ -110,16 +110,16 @@ object BFonts {
 }
 
 object BType {
-    val h1 = TextStyle(fontFamily = BFonts.display, fontSize = 30.sp, lineHeight = 34.sp)
-    val h2 = TextStyle(fontFamily = BFonts.display, fontSize = 22.sp, lineHeight = 26.sp)
-    val h3 = TextStyle(fontFamily = BFonts.display, fontSize = 17.sp, lineHeight = 21.sp)
-    val big = TextStyle(fontFamily = BFonts.display, fontSize = 38.sp, lineHeight = 40.sp)
-    val body = TextStyle(fontFamily = BFonts.body, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 21.sp)
-    val bodyBold = TextStyle(fontFamily = BFonts.body, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 21.sp)
-    val small = TextStyle(fontFamily = BFonts.body, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp)
-    val label = TextStyle(fontFamily = BFonts.mono, fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.6.sp)
+    val h1 = TextStyle(fontFamily = BFonts.display, fontSize = 24.sp, lineHeight = 28.sp)
+    val h2 = TextStyle(fontFamily = BFonts.display, fontSize = 18.sp, lineHeight = 22.sp)
+    val h3 = TextStyle(fontFamily = BFonts.display, fontSize = 14.sp, lineHeight = 18.sp)
+    val big = TextStyle(fontFamily = BFonts.display, fontSize = 30.sp, lineHeight = 34.sp)
+    val body = TextStyle(fontFamily = BFonts.body, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp)
+    val bodyBold = TextStyle(fontFamily = BFonts.body, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 20.sp)
+    val small = TextStyle(fontFamily = BFonts.body, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 17.sp)
+    val label = TextStyle(fontFamily = BFonts.mono, fontWeight = FontWeight.Bold, fontSize = 10.sp, lineHeight = 14.sp, letterSpacing = 0.5.sp)
     val mono = TextStyle(fontFamily = BFonts.mono, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.sp)
-    val button = TextStyle(fontFamily = BFonts.display, fontSize = 15.sp, lineHeight = 18.sp, letterSpacing = 0.3.sp)
+    val button = TextStyle(fontFamily = BFonts.display, fontSize = 13.sp, lineHeight = 17.sp, letterSpacing = 0.3.sp)
 }
 
 object BDim {

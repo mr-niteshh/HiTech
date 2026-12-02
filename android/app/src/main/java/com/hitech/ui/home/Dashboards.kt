@@ -1,5 +1,6 @@
 package com.hitech.ui.home
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
@@ -72,9 +73,9 @@ fun TileGrid(tiles: List<Tile>, onOpen: (String) -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { t ->
                     BCard(Modifier.weight(1f), fill = t.color(), onClick = { onOpen(t.route) }) {
-                        Text(t.glyph, style = BType.big)
+                        Text(t.glyph, style = BType.big.copy(fontSize = 26.sp, lineHeight = 30.sp))
                         Spacer(Modifier.height(6.dp))
-                        BText(t.label.uppercase(), style = BType.h3, color = B.c.onAccent)
+                        BText(t.label.uppercase(), style = BType.h3.copy(fontSize = 13.sp), color = B.c.onAccent)
                     }
                 }
                 repeat(cols - row.size) { Box(Modifier.weight(1f)) }

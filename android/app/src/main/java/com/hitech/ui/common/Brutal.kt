@@ -181,7 +181,7 @@ fun BSmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
             .heightIn(min = 36.dp)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, style = BType.bodyBold, color = if (fill == B.c.surface) B.c.ink else B.c.onAccent) }
+    ) { Text(text, style = BType.bodyBold, color = if (fill == B.c.surface) B.c.ink else B.c.onAccent, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
 }
 
 @Composable
@@ -269,12 +269,12 @@ fun BTopBar(title: String, onBack: (() -> Unit)? = null, actions: (@Composable (
     Column(Modifier.fillMaxWidth().background(B.c.header)) {
         CenteredContent(Modifier.fillMaxWidth().heightIn(min = 38.dp), fillHeight = false) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = BDim.gutter, vertical = 3.dp),
+                Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = BDim.gutter, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (onBack != null) BBackButton(onBack, Modifier.padding(end = 10.dp))
                 Text(
-                    title.uppercase(), style = BType.h3.copy(fontSize = 15.sp, lineHeight = 18.sp), color = B.c.onHeader, maxLines = 1,
+                    title.uppercase(), style = BType.h3.copy(fontSize = 14.sp, lineHeight = 18.sp), color = B.c.onHeader, maxLines = 1,
                     modifier = Modifier.weight(1f),
                 )
                 if (actions != null) actions()
@@ -345,7 +345,7 @@ fun BStat(label: String, value: String, fill: Color, modifier: Modifier = Modifi
 
 @Composable
 fun BSectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text.uppercase(), style = BType.h3, color = B.c.ink, modifier = modifier.padding(top = 6.dp, bottom = 2.dp))
+    Text(text.uppercase(), style = BType.h3.copy(fontSize = 13.sp, letterSpacing = 0.4.sp), color = B.c.ink, modifier = modifier.padding(top = 6.dp, bottom = 2.dp))
 }
 
 // ---------------------------------------------------------------- states
