@@ -159,27 +159,6 @@ class HomeworkViewModel @Inject constructor(private val repo: SchoolRepository) 
 
     fun clearPicked() = _ui.update { it.copy(picked = null) }
 
-    fun downloadAttachment(context: Context, h: HomeworkDto) {
-        val id = h.attachmentId ?: return
-        if (_ui.value.opening != null) return
-        _ui.update { it.copy(opening = id, message = "Downloading…") }
-        viewModelScope.launch {
-            when (val r = repo.downloadFile(id)) {
-                is Resource.Success -> {
-                    val name = h.attachmentName ?: "attachment"
-                    val saved = withContext(Dispatchers.IO) { FileOpener.saveToDownloads(context, name, r.data) }
-                    if (saved) _ui.update { it.copy(opening = null, message = "Saved to Downloads: $name") }
-                    else {
-                        // older phones: let the user pick where to save / which app opens it
-                        val ok = runCatching { FileOpener.open(context, name, r.data) }.isSuccess
-                        _ui.update { it.copy(opening = null, message = if (ok) null else "Could not save the file") }
-                    }
-                }
-                is Resource.Error -> _ui.update { it.copy(opening = null, message = r.message) }
-            }
-        }
-    }
-
     fun openAttachment(context: Context, h: HomeworkDto) {
         val id = h.attachmentId ?: return
         if (_ui.value.opening != null) return
@@ -197,7 +176,7 @@ class HomeworkViewModel @Inject constructor(private val repo: SchoolRepository) 
 }
 
 @Composable
-private fun HwCard(h: HomeworkDto, teacher: Boolean, onToggle: () -> Unit, onDelete: () -> Unit, onOpenFile: () -> Unit, onDownload: () -> Unit) {
+private fun HwCard(h: HomeworkDto, teacher: Boolean, onToggle: () -> Unit, onDelete: () -> Unit, onOpenFile: () -> Unit) {
     val uri = LocalUriHandler.current
     val done = h.done == true
     BCard(fill = if (done) B.c.green.copy(alpha = 0.35f) else B.c.surface) {
@@ -211,15 +190,8 @@ private fun HwCard(h: HomeworkDto, teacher: Boolean, onToggle: () -> Unit, onDel
         if (h.description.isNotBlank()) BText(h.description, style = BType.small, color = B.c.muted, modifier = Modifier.padding(top = 4.dp))
         BLabel("Due ${Dates.pretty(h.dueDate)}", Modifier.padding(top = 6.dp), color = B.c.ink)
         if (teacher && h.doneCount != null) BLabel("${h.doneCount} students marked done", Modifier.padding(top = 2.dp))
-        if (!h.attachmentId.isNullOrBlank()) {
-            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(1f)) {
-                    BSmallButton("📎 " + (h.attachmentName ?: "Attachment"), onOpenFile, Modifier.fillMaxWidth(), fill = B.c.purple)
-                }
-                BSmallButton("⬇ Download", onDownload, fill = B.c.yellow)
-            }
-        }
-        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!h.attachmentId.isNullOrBlank()) BSmallButton("📎 " + (h.attachmentName ?: "Attachment").take(18), onOpenFile, fill = B.c.purple)
             if (!h.attachmentUrl.isNullOrBlank()) BSmallButton("Open link", { runCatching { uri.openUri(h.attachmentUrl) } }, fill = B.c.blue)
             if (teacher) BSmallButton("Delete", onDelete, fill = B.c.red)
             else BSmallButton(if (done) "Mark not done" else "Mark done", onToggle, fill = if (done) B.c.surface else B.c.green)
@@ -242,7 +214,7 @@ fun TeacherHomeworkScreen(onBack: () -> Unit, onAdd: () -> Unit, vm: HomeworkVie
                 LoadView(ui.list, vm::loadTeacher) { list ->
                     if (list.isEmpty()) EmptyBox("No homework assigned yet.") else
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(list, key = { it.id }) { h -> HwCard(h, true, {}, { del = h }, { vm.openAttachment(context, h) }, { vm.downloadAttachment(context, h) }) }
+                            items(list, key = { it.id }) { h -> HwCard(h, true, {}, { del = h }, { vm.openAttachment(context, h) }) }
                         }
                 }
             }
@@ -309,7 +281,7 @@ fun StudentHomeworkScreen(onBack: () -> Unit, vm: HomeworkViewModel = hiltViewMo
             LoadView(ui.list, vm::loadStudent) { list ->
                 if (list.isEmpty()) EmptyBox("No homework. Enjoy!") else
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(list, key = { it.id }) { h -> HwCard(h, false, { vm.toggle(h) }, {}, { vm.openAttachment(context, h) }, { vm.downloadAttachment(context, h) }) }
+                        items(list, key = { it.id }) { h -> HwCard(h, false, { vm.toggle(h) }, {}, { vm.openAttachment(context, h) }) }
                     }
             }
         }
