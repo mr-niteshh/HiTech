@@ -131,6 +131,8 @@ data class HomeworkDto(
     val description: String = "",
     @SerializedName("due_date") val dueDate: String,
     @SerializedName("attachment_url") val attachmentUrl: String? = null,
+    @SerializedName("attachment_id") val attachmentId: String? = null,
+    @SerializedName("attachment_name") val attachmentName: String? = null,
     val done: Boolean? = null,
     val overdue: Boolean = false,
     @SerializedName("done_count") val doneCount: Int? = null,
@@ -144,7 +146,11 @@ data class HomeworkRequest(
     val description: String,
     @SerializedName("due_date") val dueDate: String,
     @SerializedName("attachment_url") val attachmentUrl: String? = null,
+    @SerializedName("attachment_id") val attachmentId: String? = null,
+    @SerializedName("attachment_name") val attachmentName: String? = null,
 )
+
+data class FileDto(val id: String, val name: String, val size: Long = 0, @SerializedName("content_type") val contentType: String = "")
 
 data class DoneRequest(val done: Boolean)
 

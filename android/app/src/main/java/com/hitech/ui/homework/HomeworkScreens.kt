@@ -1,5 +1,14 @@
 package com.hitech.ui.homework
 
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import com.hitech.utils.FileOpener
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,7 +57,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class HwUi(val list: Load<List<HomeworkDto>> = Load(), val message: String? = null, val saving: Boolean = false, val saved: Boolean = false)
+class PickedFile(val name: String, val mime: String, val bytes: ByteArray)
+
+data class HwUi(
+    val list: Load<List<HomeworkDto>> = Load(),
+    val message: String? = null,
+    val saving: Boolean = false,
+    val saved: Boolean = false,
+    val picked: PickedFile? = null,
+    val opening: String? = null,
+)
+
+private const val MAX_FILE = 5 * 1024 * 1024
 
 @HiltViewModel
 class HomeworkViewModel @Inject constructor(private val repo: SchoolRepository) : ViewModel() {
@@ -96,7 +116,16 @@ class HomeworkViewModel @Inject constructor(private val repo: SchoolRepository) 
         if (err != null) { _ui.update { it.copy(message = err) }; return }
         _ui.update { it.copy(saving = true) }
         viewModelScope.launch {
-            val req = HomeworkRequest(cls!!, sec!!, subject.trim(), title.trim(), desc.trim(), due, link.trim().ifEmpty { null })
+            var attId: String? = null
+            var attName: String? = null
+            val pf = _ui.value.picked
+            if (pf != null) {
+                when (val u = repo.uploadFile(pf.name, pf.mime, pf.bytes)) {
+                    is Resource.Success -> { attId = u.data.id; attName = u.data.name }
+                    is Resource.Error -> { _ui.update { it.copy(saving = false, message = u.message) }; return@launch }
+                }
+            }
+            val req = HomeworkRequest(cls!!, sec!!, subject.trim(), title.trim(), desc.trim(), due, link.trim().ifEmpty { null }, attId, attName)
             when (val r = repo.createHomework(req)) {
                 is Resource.Success -> _ui.update { it.copy(saving = false, saved = true) }
                 is Resource.Error -> _ui.update { it.copy(saving = false, message = r.message) }
@@ -105,10 +134,49 @@ class HomeworkViewModel @Inject constructor(private val repo: SchoolRepository) 
     }
 
     fun consumeMessage() = _ui.update { it.copy(message = null) }
+
+    fun pick(context: Context, uri: Uri) {
+        viewModelScope.launch {
+            val file = withContext(Dispatchers.IO) {
+                runCatching {
+                    val cr = context.contentResolver
+                    var name = "file"
+                    cr.query(uri, null, null, null, null)?.use { c ->
+                        val i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (c.moveToFirst() && i >= 0) name = c.getString(i) ?: "file"
+                    }
+                    val bytes = cr.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0)
+                    PickedFile(name, cr.getType(uri) ?: "application/octet-stream", bytes)
+                }.getOrNull()
+            }
+            when {
+                file == null || file.bytes.isEmpty() -> _ui.update { it.copy(message = "Could not read that file") }
+                file.bytes.size > MAX_FILE -> _ui.update { it.copy(message = "File is too large (max 5 MB)") }
+                else -> _ui.update { it.copy(picked = file) }
+            }
+        }
+    }
+
+    fun clearPicked() = _ui.update { it.copy(picked = null) }
+
+    fun openAttachment(context: Context, h: HomeworkDto) {
+        val id = h.attachmentId ?: return
+        if (_ui.value.opening != null) return
+        _ui.update { it.copy(opening = id, message = "Opening attachment…") }
+        viewModelScope.launch {
+            when (val r = repo.downloadFile(id)) {
+                is Resource.Success -> {
+                    val ok = runCatching { FileOpener.open(context, h.attachmentName ?: "attachment", r.data) }.isSuccess
+                    _ui.update { it.copy(opening = null, message = if (ok) null else "No app found to open this file") }
+                }
+                is Resource.Error -> _ui.update { it.copy(opening = null, message = r.message) }
+            }
+        }
+    }
 }
 
 @Composable
-private fun HwCard(h: HomeworkDto, teacher: Boolean, onToggle: () -> Unit, onDelete: () -> Unit) {
+private fun HwCard(h: HomeworkDto, teacher: Boolean, onToggle: () -> Unit, onDelete: () -> Unit, onOpenFile: () -> Unit) {
     val uri = LocalUriHandler.current
     val done = h.done == true
     BCard(fill = if (done) B.c.green.copy(alpha = 0.35f) else B.c.surface) {
@@ -123,6 +191,7 @@ private fun HwCard(h: HomeworkDto, teacher: Boolean, onToggle: () -> Unit, onDel
         BLabel("Due ${Dates.pretty(h.dueDate)}", Modifier.padding(top = 6.dp), color = B.c.ink)
         if (teacher && h.doneCount != null) BLabel("${h.doneCount} students marked done", Modifier.padding(top = 2.dp))
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!h.attachmentId.isNullOrBlank()) BSmallButton("📎 " + (h.attachmentName ?: "Attachment").take(18), onOpenFile, fill = B.c.purple)
             if (!h.attachmentUrl.isNullOrBlank()) BSmallButton("Open link", { runCatching { uri.openUri(h.attachmentUrl) } }, fill = B.c.blue)
             if (teacher) BSmallButton("Delete", onDelete, fill = B.c.red)
             else BSmallButton(if (done) "Mark not done" else "Mark done", onToggle, fill = if (done) B.c.surface else B.c.green)
@@ -134,6 +203,7 @@ private fun HwCard(h: HomeworkDto, teacher: Boolean, onToggle: () -> Unit, onDel
 fun TeacherHomeworkScreen(onBack: () -> Unit, onAdd: () -> Unit, vm: HomeworkViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     var del by remember { mutableStateOf<HomeworkDto?>(null) }
+    val context = LocalContext.current
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.loadTeacher() }
     BScreen("Homework", onBack = onBack, snackbar = { Toast(ui.message, vm::consumeMessage) }) {
         Column(Modifier.fillMaxSize().padding(horizontal = BDim.gutter)) {
@@ -144,7 +214,7 @@ fun TeacherHomeworkScreen(onBack: () -> Unit, onAdd: () -> Unit, vm: HomeworkVie
                 LoadView(ui.list, vm::loadTeacher) { list ->
                     if (list.isEmpty()) EmptyBox("No homework assigned yet.") else
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(list, key = { it.id }) { h -> HwCard(h, true, {}, { del = h }) }
+                            items(list, key = { it.id }) { h -> HwCard(h, true, {}, { del = h }, { vm.openAttachment(context, h) }) }
                         }
                 }
             }
@@ -163,6 +233,10 @@ fun HomeworkFormScreen(onBack: () -> Unit, vm: HomeworkViewModel = hiltViewModel
     var desc by remember { mutableStateOf("") }
     var link by remember { mutableStateOf("") }
     var due by remember { mutableStateOf(Dates.shiftDays(Dates.today(), 1)) }
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.pick(context, uri)
+    }
     LaunchedEffect(ui.saved) { if (ui.saved) onBack() }
     BScreen("Assign homework", onBack = onBack, snackbar = { Toast(ui.message, vm::consumeMessage) }) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(BDim.gutter), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -172,6 +246,25 @@ fun HomeworkFormScreen(onBack: () -> Unit, vm: HomeworkViewModel = hiltViewModel
             BField(desc, { desc = it }, "Description (optional)", singleLine = false, minLines = 3)
             BLabel("Due date", color = B.c.ink)
             DateStepper(due, { due = it })
+            BLabel("Attach file (PDF, image, Word, Excel… max 5 MB)", color = B.c.ink)
+            val pf = ui.picked
+            BCard(fill = B.c.surface, padding = 10.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        BText(pf?.name ?: "No file attached", style = BType.bodyBold, maxLines = 1)
+                        if (pf != null) BLabel("${pf.bytes.size / 1024} KB")
+                    }
+                    if (pf != null) BSmallButton("Remove", vm::clearPicked, fill = B.c.red)
+                    BSmallButton(if (pf == null) "+ Attach" else "Change", {
+                        launcher.launch(arrayOf(
+                            "application/pdf", "image/*", "text/plain",
+                            "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                            "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                        ))
+                    }, fill = B.c.purple)
+                }
+            }
             BField(link, { link = it }, "Link (optional, http…)", keyboard = KeyboardType.Uri)
             BButton("Assign", { vm.create(pui.cls, pui.sec, subject, title, desc, due, link) }, Modifier.fillMaxWidth(), loading = ui.saving)
         }
@@ -181,13 +274,14 @@ fun HomeworkFormScreen(onBack: () -> Unit, vm: HomeworkViewModel = hiltViewModel
 @Composable
 fun StudentHomeworkScreen(onBack: () -> Unit, vm: HomeworkViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.loadStudent() }
     BScreen("Homework", onBack = onBack, snackbar = { Toast(ui.message, vm::consumeMessage) }) {
         Box(Modifier.fillMaxSize().padding(horizontal = BDim.gutter).padding(top = 12.dp)) {
             LoadView(ui.list, vm::loadStudent) { list ->
                 if (list.isEmpty()) EmptyBox("No homework. Enjoy!") else
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(list, key = { it.id }) { h -> HwCard(h, false, { vm.toggle(h) }, {}) }
+                        items(list, key = { it.id }) { h -> HwCard(h, false, { vm.toggle(h) }, {}, { vm.openAttachment(context, h) }) }
                     }
             }
         }

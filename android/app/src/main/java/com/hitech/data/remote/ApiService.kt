@@ -1,6 +1,11 @@
 package com.hitech.data.remote
 
+import okhttp3.MultipartBody
+import okhttp3.ResponseBody
 import retrofit2.http.Body
+import retrofit2.http.Multipart
+import retrofit2.http.Part
+import retrofit2.http.Streaming
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.PATCH
@@ -120,6 +125,15 @@ interface ApiService {
 
     @POST("homework/{id}/done")
     suspend fun setHomeworkDone(@Path("id") id: String, @Body body: DoneRequest)
+
+    // ---- files ----
+    @Multipart
+    @POST("files")
+    suspend fun uploadFile(@Part file: MultipartBody.Part): FileDto
+
+    @Streaming
+    @GET("files/{id}")
+    suspend fun downloadFile(@Path("id") id: String): ResponseBody
 
     // ---- notices ----
     @GET("notices")

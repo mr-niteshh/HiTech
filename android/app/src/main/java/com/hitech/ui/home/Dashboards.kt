@@ -1,5 +1,10 @@
 package com.hitech.ui.home
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -79,6 +84,23 @@ fun TileGrid(tiles: List<Tile>, onOpen: (String) -> Unit) {
 }
 
 @Composable
+fun GreetingCard(hello: String, name: String, fill: Color) {
+    BCard(fill = fill, padding = 12.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(44.dp).background(B.c.surface, CircleShape).border(2.dp, B.c.ink, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { Text(name.take(1).uppercase(), style = BType.h2, color = B.c.ink) }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                BLabel(hello, color = B.c.onAccent)
+                BText(name, style = BType.h2, color = B.c.onAccent, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
 fun teacherTiles() = listOf(
     Tile("attendance", "Attendance", "📅") { B.c.green },
     Tile("homework", "Homework", "📚") { B.c.blue },
@@ -114,10 +136,7 @@ fun TeacherDashboardScreen(name: String, onOpen: (String) -> Unit, vm: TeacherDa
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.load() }
     BScreen("Dashboard") {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(BDim.gutter), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            BCard(fill = B.c.ink) {
-                BLabel("Welcome back", color = B.c.bg)
-                BText(name, style = BType.h1, color = B.c.bg)
-            }
+            GreetingCard("Welcome back", name, B.c.blue)
             LoadView(ui, vm::load) { d ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     BStat("Students", d.students.toString(), B.c.blue, Modifier.weight(1f))
@@ -147,15 +166,24 @@ fun StudentDashboardScreen(name: String, onOpen: (String) -> Unit, vm: StudentDa
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.load() }
     BScreen("Home") {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(BDim.gutter), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            BCard(fill = B.c.ink) {
-                BLabel("Hello", color = B.c.bg)
-                BText(name, style = BType.h1, color = B.c.bg)
-            }
+            GreetingCard("Hello", name, B.c.pink)
             LoadView(ui, vm::load) { d ->
-                BCard(fill = if (d.attendanceWarning) B.c.red else B.c.green, onClick = { onOpen("attendance") }) {
-                    BLabel("Attendance", color = B.c.onAccent)
-                    BText(if (d.attendanceTotal == 0) "–" else "${d.attendancePercent.clean()}%", style = BType.big, color = B.c.onAccent)
-                    if (d.attendanceWarning) BText("Below 75% – attend regularly!", style = BType.bodyBold, color = B.c.onAccent)
+                BCard(fill = if (d.attendanceWarning) B.c.red else B.c.green, onClick = { onOpen("attendance") }, padding = 12.dp) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            BLabel("Attendance", color = B.c.onAccent)
+                            BText(
+                                when {
+                                    d.attendanceTotal == 0 -> "No records yet"
+                                    d.attendanceWarning -> "Below 75%. Attend regularly!"
+                                    else -> "Great, keep it up!"
+                                },
+                                style = BType.small, color = B.c.onAccent,
+                            )
+                        }
+                        BText(if (d.attendanceTotal == 0) "–" else "${d.attendancePercent.clean()}%", style = BType.h1, color = B.c.onAccent)
+                    }
+                    if (d.attendanceTotal > 0) BProgress((d.attendancePercent / 100).toFloat(), Modifier.padding(top = 8.dp), fill = B.c.surface)
                 }
                 BSectionTitle("Today · ${d.today}")
                 if (d.todayPeriods.isEmpty()) BCard { BText("No classes scheduled today.") }

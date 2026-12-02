@@ -1,6 +1,11 @@
 package com.hitech.data.repository
 
 import com.hitech.data.remote.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -26,6 +31,16 @@ class SchoolRepository @Inject constructor(private val api: ApiService) {
     suspend fun deleteHomework(id: String) = safeApiCall { api.deleteHomework(id) }
     suspend fun myHomework() = safeApiCall { api.myHomework() }
     suspend fun setHomeworkDone(id: String, done: Boolean) = safeApiCall { api.setHomeworkDone(id, DoneRequest(done)) }
+
+    // files
+    suspend fun uploadFile(name: String, mime: String, bytes: ByteArray) = safeApiCall {
+        val part = MultipartBody.Part.createFormData("file", name, bytes.toRequestBody(mime.toMediaTypeOrNull()))
+        api.uploadFile(part)
+    }
+
+    suspend fun downloadFile(id: String) = safeApiCall {
+        withContext(Dispatchers.IO) { api.downloadFile(id).use { it.bytes() } }
+    }
 
     // notices
     suspend fun notices() = safeApiCall { api.notices() }

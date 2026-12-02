@@ -32,6 +32,8 @@ class HomeworkIn(BaseModel):
     description: str = Field("", max_length=2000)
     due_date: DateStr
     attachment_url: Annotated[Optional[str], AfterValidator(_url), Field(max_length=500)] = None
+    attachment_id: Optional[str] = Field(None, max_length=40)
+    attachment_name: Optional[str] = Field(None, max_length=120)
 
 
 class HomeworkOut(BaseModel):
@@ -43,6 +45,8 @@ class HomeworkOut(BaseModel):
     description: str
     due_date: str
     attachment_url: Optional[str] = None
+    attachment_id: Optional[str] = None
+    attachment_name: Optional[str] = None
     done: Optional[bool] = None  # student view
     overdue: bool = False
     done_count: Optional[int] = None  # teacher view
@@ -56,13 +60,20 @@ def _out(d: dict, **extra) -> HomeworkOut:
     return HomeworkOut(
         id=str(d["_id"]), class_name=d["class_name"], section=d["section"], subject=d["subject"],
         title=d["title"], description=d.get("description", ""), due_date=d["due_date"],
-        attachment_url=d.get("attachment_url"), overdue=d["due_date"] < today_ist(), **extra,
+        attachment_url=d.get("attachment_url"), attachment_id=d.get("attachment_id"),
+        attachment_name=d.get("attachment_name"), overdue=d["due_date"] < today_ist(), **extra,
     )
+
+
+async def _check_file(file_id: Optional[str]):
+    if file_id and not await get_db().files.find_one({"_id": parse_oid(file_id)}, {"_id": 1}):
+        raise HTTPException(400, "Attached file not found. Upload it again.")
 
 
 @router.post("", response_model=HomeworkOut, status_code=201)
 async def create(body: HomeworkIn, teacher: dict = Depends(require_teacher)):
     valid_date(body.due_date)
+    await _check_file(body.attachment_id)
     doc = {**body.model_dump(), "created_at": now(), "created_by": teacher["_id"]}
     res = await get_db().homework.insert_one(doc)
     doc["_id"] = res.inserted_id
@@ -96,6 +107,7 @@ async def list_all(
 @router.put("/{hw_id}", response_model=HomeworkOut, dependencies=[Depends(require_teacher)])
 async def update(hw_id: str, body: HomeworkIn):
     valid_date(body.due_date)
+    await _check_file(body.attachment_id)
     db = get_db()
     oid = parse_oid(hw_id)
     res = await db.homework.find_one_and_update({"_id": oid}, {"$set": body.model_dump()}, return_document=True)
@@ -108,8 +120,11 @@ async def update(hw_id: str, body: HomeworkIn):
 async def delete(hw_id: str):
     db = get_db()
     oid = parse_oid(hw_id)
-    if (await db.homework.delete_one({"_id": oid})).deleted_count == 0:
+    hw = await db.homework.find_one_and_delete({"_id": oid})
+    if not hw:
         raise HTTPException(404, "Homework not found")
+    if hw.get("attachment_id"):
+        await db.files.delete_one({"_id": parse_oid(hw["attachment_id"])})
     await db.homework_done.delete_many({"homework_id": str(oid)})
     return {"ok": True}
 

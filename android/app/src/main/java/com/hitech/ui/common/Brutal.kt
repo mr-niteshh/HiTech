@@ -95,6 +95,7 @@ fun BCard(
     val pressed by source.collectIsPressedAsState()
     val press = onClick != null && pressed
     val base = modifier
+        .fillMaxWidth()
         .padding(end = BDim.shadow, bottom = BDim.shadow) // room for the shadow
         .offset { if (press) IntOffset(3.dp.roundToPx(), 3.dp.roundToPx()) else IntOffset.Zero }
         .brutalBox(fill, ink, shadow = if (press) 1.dp else BDim.shadow)
@@ -264,17 +265,17 @@ fun CenteredContent(modifier: Modifier = Modifier, fillHeight: Boolean = true, c
 
 @Composable
 fun BTopBar(title: String, onBack: (() -> Unit)? = null, actions: (@Composable () -> Unit)? = null) {
-    Column(Modifier.fillMaxWidth().background(B.c.yellow)) {
-        CenteredContent(Modifier.fillMaxWidth().heightIn(min = 60.dp), fillHeight = false) {
+    Column(Modifier.fillMaxWidth().background(B.c.purple)) {
+        CenteredContent(Modifier.fillMaxWidth().heightIn(min = 46.dp), fillHeight = false) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = BDim.gutter, vertical = 10.dp),
+                Modifier.fillMaxWidth().padding(horizontal = BDim.gutter, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (onBack != null) {
                     BSmallButton("←", onBack, Modifier.padding(end = 12.dp), fill = B.c.surface)
                 }
                 Text(
-                    title.uppercase(), style = BType.h2, color = B.c.onAccent, maxLines = 1,
+                    title.uppercase(), style = BType.h3, color = B.c.onAccent, maxLines = 1,
                     modifier = Modifier.weight(1f),
                 )
                 if (actions != null) actions()
@@ -323,7 +324,7 @@ fun BProgress(fraction: Float, modifier: Modifier = Modifier, fill: Color = B.c.
 @Composable
 fun BStat(label: String, value: String, fill: Color, modifier: Modifier = Modifier) {
     BCard(modifier, fill = fill) {
-        Text(value, style = BType.big, color = B.c.onAccent)
+        Text(value, style = BType.h1, color = B.c.onAccent)
         BLabel(label, color = B.c.onAccent)
     }
 }

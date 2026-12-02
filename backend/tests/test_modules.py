@@ -96,3 +96,21 @@ def test_sections(client):
     th, sh, sid = setup(client)
     assert client.get("/students/sections?class_name=10", headers=th).json() == ["A"]
     assert client.get("/students/sections?class_name=10", headers=sh).status_code == 403
+
+
+def test_files_and_homework_attachment(client):
+    th, sh, sid = setup(client)
+    r = client.post("/files", files={"file": ("sheet.pdf", b"%PDF-1.4 hello", "application/pdf")}, headers=th)
+    assert r.status_code == 201, r.text
+    fid = r.json()["id"]
+    assert client.post("/files", files={"file": ("a.pdf", b"x")}, headers=sh).status_code == 403
+    assert client.post("/files", files={"file": ("a.exe", b"x")}, headers=th).status_code == 400
+    hw = {"class_name": "10", "section": "ALL", "subject": "Maths", "title": "Ex", "due_date": "2099-01-01",
+          "attachment_id": fid, "attachment_name": "sheet.pdf"}
+    assert client.post("/homework", json={**hw, "attachment_id": "0" * 24}, headers=th).status_code == 400
+    assert client.post("/homework", json=hw, headers=th).status_code == 201
+    mine = client.get("/homework/me", headers=sh).json()[0]
+    assert mine["attachment_id"] == fid
+    d = client.get(f"/files/{fid}", headers=sh)
+    assert d.status_code == 200 and d.content == b"%PDF-1.4 hello"
+    assert client.get(f"/files/{fid}").status_code == 401
