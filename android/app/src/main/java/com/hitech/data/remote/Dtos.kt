@@ -277,3 +277,16 @@ data class StudentDashDto(
     val homework: List<HomeworkDto>,
     val notices: List<NoticeDto>,
 )
+
+data class NotificationDto(
+    val id: String,
+    val kind: String,
+    val title: String,
+    val body: String,
+    @SerializedName("created_at") val createdAt: String,
+    val read: Boolean,
+)
+
+data class NotificationListDto(val items: List<NotificationDto>, val unread: Int)
+
+data class NotifyPrefsDto(val homework: Boolean, val attendance: Boolean, val notice: Boolean, val fees: Boolean)

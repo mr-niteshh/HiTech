@@ -165,7 +165,7 @@ fun TeacherDashboardScreen(name: String, onOpen: (String) -> Unit, vm: TeacherDa
 fun StudentDashboardScreen(name: String, onOpen: (String) -> Unit, vm: StudentDashViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.load() }
-    BScreen("Home") {
+    BScreen("Home", actions = { com.hitech.ui.notifications.NotificationBell({ onOpen("notifications") }) }) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(BDim.gutter), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             GreetingCard("Hello", name, B.c.pink)
             LoadView(ui, vm::load) { d ->

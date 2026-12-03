@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from ..db import get_db
 from ..deps import get_current_user, is_admin, require_teacher
 from ..utils import now, parse_oid
+from . import notifications
 
 router = APIRouter(prefix="/notices", tags=["notices"])
 
@@ -63,6 +64,8 @@ async def create_notice(body: NoticeIn, teacher: dict = Depends(require_teacher)
     }
     res = await get_db().notices.insert_one(doc)
     doc["_id"] = res.inserted_id
+    ids = await notifications.class_student_ids(body.class_name) if body.class_name else await notifications.all_student_ids()
+    await notifications.push(ids, "notice", f"Notice: {body.title}", body.body[:140])
     return _out(doc)
 
 

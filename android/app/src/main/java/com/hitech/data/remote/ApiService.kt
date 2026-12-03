@@ -101,6 +101,22 @@ interface ApiService {
         @Query("month") month: String,
     ): List<AttendanceReportRowDto>
 
+    @GET("notifications")
+    suspend fun notifications(
+        @Query("kind") kind: String?,
+        @Query("unread_only") unreadOnly: Boolean,
+        @Query("limit") limit: Int,
+    ): NotificationListDto
+
+    @POST("notifications/read")
+    suspend fun markNotificationsRead(): Map<String, Boolean>
+
+    @GET("notifications/prefs")
+    suspend fun notifyPrefs(): NotifyPrefsDto
+
+    @PUT("notifications/prefs")
+    suspend fun saveNotifyPrefs(@Body body: NotifyPrefsDto): NotifyPrefsDto
+
     @GET("attendance/me")
     suspend fun myAttendance(@Query("month") month: String): AttendanceSummaryDto
 

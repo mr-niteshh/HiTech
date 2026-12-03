@@ -13,6 +13,11 @@ import javax.inject.Singleton
 @Singleton
 class SchoolRepository @Inject constructor(private val api: ApiService) {
 
+    suspend fun notifications(kind: String?, unreadOnly: Boolean, limit: Int = 50) =
+        safeApiCall { api.notifications(kind, unreadOnly, limit) }
+    suspend fun markNotificationsRead() = safeApiCall { api.markNotificationsRead() }
+    suspend fun notifyPrefs() = safeApiCall { api.notifyPrefs() }
+    suspend fun saveNotifyPrefs(p: NotifyPrefsDto) = safeApiCall { api.saveNotifyPrefs(p) }
     suspend fun classSections() = safeApiCall { api.classSections() }
     suspend fun classes() = safeApiCall { api.studentClasses() }
     suspend fun sections(cls: String) = safeApiCall { api.studentSections(cls) }

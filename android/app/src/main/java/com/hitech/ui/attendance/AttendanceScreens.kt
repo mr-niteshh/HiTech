@@ -22,6 +22,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -196,12 +198,40 @@ private fun ReportTab(cls: String, sec: String, vm: AttendanceReportViewModel = 
     val ui by vm.ui.collectAsStateWithLifecycle()
     LaunchedEffect(cls, sec) { vm.load(cls, sec) }
     Column(Modifier.fillMaxSize()) {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        var exportError by remember { mutableStateOf<String?>(null) }
         MonthStepper(ui.month, vm::setMonth)
         Spacer(Modifier.height(12.dp))
         Box(Modifier.weight(1f)) {
             LoadView(ui.rows, { vm.load(cls, sec) }) { rows ->
-                if (rows.isEmpty()) EmptyBox("No students in this class.") else
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (rows.isEmpty()) EmptyBox("No students in this class.") else {
+                  val counted = rows.filter { it.total > 0 }
+                  val avg = if (counted.isEmpty()) 0.0 else counted.sumOf { it.percent } / counted.size
+                  val below = counted.count { it.percent < 75 }
+                  Column(Modifier.fillMaxSize()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BCard(Modifier.weight(1f), fill = B.c.green, padding = 8.dp) {
+                            BText(if (counted.isEmpty()) "–" else "${avg.clean()}%", style = BType.h2, color = B.c.onAccent)
+                            BLabel("Class average", color = B.c.onAccent)
+                        }
+                        BCard(Modifier.weight(1f), fill = if (below > 0) B.c.red else B.c.surface, padding = 8.dp) {
+                            BText(below.toString(), style = BType.h2, color = if (below > 0) B.c.onAccent else B.c.ink)
+                            BLabel("Below 75%", color = if (below > 0) B.c.onAccent else B.c.ink)
+                        }
+                    }
+                    Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BSmallButton("PDF", {
+                            runCatching {
+                                com.hitech.utils.Exports.share(context, com.hitech.utils.Exports.attendancePdf(context, cls, sec, ui.month, rows), "application/pdf")
+                            }.onFailure { exportError = "Could not create the PDF" }
+                        }, Modifier.weight(1f), fill = B.c.purple)
+                        BSmallButton("Excel (CSV)", {
+                            runCatching {
+                                com.hitech.utils.Exports.share(context, com.hitech.utils.Exports.attendanceCsv(context, cls, sec, ui.month, rows), "text/csv")
+                            }.onFailure { exportError = "Could not create the file" }
+                        }, Modifier.weight(1f), fill = B.c.green)
+                    }
+                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(rows, key = { it.studentId }) { r ->
                             BCard(fill = B.c.surface, padding = 10.dp) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -215,7 +245,10 @@ private fun ReportTab(cls: String, sec: String, vm: AttendanceReportViewModel = 
                             }
                         }
                     }
+                  }
+                }
             }
+            Box(Modifier.align(Alignment.BottomCenter)) { Toast(exportError) { exportError = null } }
         }
     }
 }

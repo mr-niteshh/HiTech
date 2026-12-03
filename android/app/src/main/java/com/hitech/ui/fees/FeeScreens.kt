@@ -160,6 +160,8 @@ fun FeeDetailScreen(onBack: () -> Unit, vm: FeeViewModel = hiltViewModel()) {
     var showTotal by remember { mutableStateOf(false) }
     var showPay by remember { mutableStateOf(false) }
     var delPay by remember { mutableStateOf<PaymentDto?>(null) }
+    var receipt by remember { mutableStateOf<Pair<FeeStatusDto, PaymentDto>?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.load() }
 
     BScreen("Fees", onBack = onBack, snackbar = { Toast(ui.message, vm::consumeMessage) }) {
@@ -190,7 +192,8 @@ fun FeeDetailScreen(onBack: () -> Unit, vm: FeeViewModel = hiltViewModel()) {
                                 BText(p.amount.rupees(), style = BType.h3)
                                 BLabel(Dates.pretty(p.date) + (p.note?.let { " · $it" } ?: ""))
                             }
-                            if (vm.teacher) BSmallButton("Remove", { delPay = p }, fill = B.c.red)
+                            BSmallButton("Receipt", { receipt = f to p }, fill = B.c.purple)
+                            if (vm.teacher) BSmallButton("Remove", { delPay = p }, Modifier.padding(start = 6.dp), fill = B.c.red)
                         }
                     }
                 }
@@ -212,6 +215,18 @@ fun FeeDetailScreen(onBack: () -> Unit, vm: FeeViewModel = hiltViewModel()) {
             BField(amt, { amt = it }, "Amount (₹)", keyboard = KeyboardType.Number)
             DateStepper(date, { date = it })
             BField(note, { note = it }, "Note (optional)")
+        }
+    }
+    receipt?.let { (fee, pay) ->
+        BDialog("Receipt · ${pay.amount.rupees()}", { receipt = null }, "Share", {
+            runCatching { com.hitech.utils.Exports.share(context, com.hitech.utils.Exports.receiptPdf(context, fee, pay), "application/pdf") }
+            receipt = null
+        }) {
+            BText("${fee.student.fullName} · ${Dates.pretty(pay.date)}")
+            BButton("Open PDF", {
+                runCatching { com.hitech.utils.Exports.view(context, com.hitech.utils.Exports.receiptPdf(context, fee, pay), "application/pdf") }
+                receipt = null
+            }, Modifier.fillMaxWidth(), fill = B.c.green)
         }
     }
     delPay?.let { p -> ConfirmDialog("Remove payment?", "${p.amount.rupees()} on ${Dates.short(p.date)} will be deleted.", "Remove", { delPay = null; vm.deletePayment(p) }, { delPay = null }) }

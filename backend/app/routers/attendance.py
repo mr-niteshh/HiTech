@@ -7,6 +7,7 @@ from ..common import DateStr, MonthStr, class_students, pct, today_ist, valid_da
 from ..db import get_db
 from ..deps import ensure_access, get_current_user, get_scoped_student, require_teacher, student_filter
 from ..schemas import Section, Short
+from . import notifications
 from ..utils import parse_oid
 
 router = APIRouter(prefix="/attendance", tags=["attendance"])
@@ -101,15 +102,27 @@ async def save_class_attendance(body: MarkRequest, user: dict = Depends(require_
     students = await class_students(db, body.class_name, body.section)
     allowed = {str(s["_id"]) for s in students}
     saved = 0
+    prev = {
+        x["student_id"]: x["status"]
+        for x in await db.attendance.find({"date": body.date, "student_id": {"$in": list(allowed)}}).to_list(length=500)
+    }
+    newly_absent = []
     for r in body.records:
         if r.student_id not in allowed:
             raise HTTPException(400, "A student in the list is not part of this class")
+        if r.status == "absent" and prev.get(r.student_id) != "absent":
+            newly_absent.append(r.student_id)
         await db.attendance.update_one(
             {"student_id": r.student_id, "date": body.date},
             {"$set": {"status": r.status, "class_name": body.class_name, "section": body.section}},
             upsert=True,
         )
         saved += 1
+    names = {str(s["_id"]): s["full_name"] for s in students}
+    for sid in newly_absent:
+        await notifications.push(
+            [parse_oid(sid)], "attendance", "Marked absent", f"{names.get(sid, 'You')} was marked absent on {body.date}",
+        )
     return {"saved": saved}
 
 

@@ -171,6 +171,19 @@ private fun ShellBody(session: Session, onLogout: () -> Unit, teacher: Boolean, 
     val showNav = tabs.any { it.route == route }
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     val tabRoutes = tabs.map { it.route }
+    val notifContext = androidx.compose.ui.platform.LocalContext.current
+    val askNotif = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { }
+    androidx.compose.runtime.LaunchedEffect(teacher) {
+        if (!teacher) {
+            com.hitech.notify.NotifyWorker.ensureChannel(notifContext)
+            if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                androidx.core.content.ContextCompat.checkSelfPermission(notifContext, android.Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) askNotif.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     val open: (String) -> Unit = { nav.navigate(it) }
     val back: () -> Unit = { nav.popBackStack() }
     val idArg = listOf(navArgument("id") { type = NavType.StringType })
@@ -206,6 +219,7 @@ private fun ShellBody(session: Session, onLogout: () -> Unit, teacher: Boolean, 
                         if (teacher) TeacherDashboardScreen(session.fullName, open) else StudentDashboardScreen(session.fullName, open)
                     }
                     composable("menu") { MenuScreen(teacher, open) }
+                    composable("notifications") { com.hitech.ui.notifications.NotificationsScreen(back) }
                     composable("profile") { ProfileScreen(onLogout) }
                     composable("notices") { NoticesScreen(teacher, back) }
                     composable("timetable") { if (teacher) TeacherTimetableScreen(back) else StudentTimetableScreen(back) }

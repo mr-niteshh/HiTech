@@ -10,6 +10,7 @@ from ..db import get_db
 from ..deps import ensure_access, get_current_user, is_admin, require_teacher, student_filter
 from ..schemas import Section, Short
 from ..utils import now, parse_oid
+from . import notifications
 
 router = APIRouter(prefix="/homework", tags=["homework"])
 
@@ -97,6 +98,10 @@ async def create(body: HomeworkIn, teacher: dict = Depends(require_teacher)):
     doc = {**body.model_dump(), "created_at": now(), "created_by": teacher["_id"]}
     res = await get_db().homework.insert_one(doc)
     doc["_id"] = res.inserted_id
+    await notifications.push(
+        await notifications.class_student_ids(body.class_name, body.section), "homework",
+        f"New homework: {body.title}", f"{body.subject} · due {body.due_date}",
+    )
     return _out(doc, done_count=0)
 
 

@@ -9,6 +9,7 @@ from ..db import get_db
 from ..deps import get_current_user, require_admin
 from ..schemas import UserOut
 from ..utils import parse_oid, user_out
+from . import notifications
 
 router = APIRouter(prefix="/fees", tags=["fees"])
 
@@ -121,7 +122,12 @@ async def add_payment(student_id: str, body: PaymentBody):
     valid_date(body.date)
     pay = {"id": uuid.uuid4().hex, "amount": body.amount, "date": body.date, "note": opt(body.note)}
     await get_db().fees.update_one({"student_id": str(s["_id"])}, {"$push": {"payments": pay}}, upsert=True)
-    return await _get(s)
+    status = await _get(s)
+    await notifications.push(
+        [s["_id"]], "fees", "Payment received",
+        f"Rs. {body.amount:,.0f} received on {body.date}." + (f" Balance due Rs. {status.due:,.0f}." if status.due > 0 else " No dues left."),
+    )
+    return status
 
 
 @router.delete("/student/{student_id}/payments/{payment_id}", response_model=FeeStatus,

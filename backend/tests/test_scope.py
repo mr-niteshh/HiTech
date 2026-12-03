@@ -69,3 +69,33 @@ def test_class_scoping(client):
     r = client.patch(f"/teachers/{tid}", json={"classes": ["10-A", "10-B"]}, headers=ah)
     assert r.json()["classes"] == ["10-A", "10-B"]
     assert client.get(f"/attendance/class?class_name=10&section=B&date={D}", headers=th).status_code == 200
+
+
+def test_notifications(client):
+    seed_teacher(client)
+    ah = auth(login(client, "admin", "Admin@1234").json()["access_token"])
+    created = client.post("/students", json=STUDENT, headers=ah).json()
+    sh = auth(login(client, STUDENT["username"], created["generated_password"]).json()["access_token"])
+    sid = created["student"]["id"]
+
+    hw = {"class_name": "10", "section": "A", "subject": "Maths", "title": "Ex 1", "due_date": "2026-12-30"}
+    client.post("/homework", json=hw, headers=ah)
+    client.post("/notices", json={"title": "Holiday", "body": "Closed on 10 Dec"}, headers=ah)
+    client.put("/attendance/class", json={"class_name": "10", "section": "A", "date": D,
+                                          "records": [{"student_id": sid, "status": "absent"}]}, headers=ah)
+    client.put("/attendance/class", json={"class_name": "10", "section": "A", "date": D,
+                                          "records": [{"student_id": sid, "status": "absent"}]}, headers=ah)  # resave: no duplicate
+    client.post(f"/fees/student/{sid}/payments", json={"amount": 500, "date": D}, headers=ah)
+
+    r = client.get("/notifications", headers=sh).json()
+    assert [n["kind"] for n in r["items"]] == ["fees", "attendance", "notice", "homework"]
+    assert r["unread"] == 4
+    assert client.get("/notifications?kind=homework", headers=sh).json()["items"][0]["title"] == "New homework: Ex 1"
+
+    client.post("/notifications/read", headers=sh)
+    assert client.get("/notifications?unread_only=true", headers=sh).json()["unread"] == 0
+
+    # muted kinds are skipped
+    assert client.put("/notifications/prefs", json={"homework": False}, headers=sh).status_code == 200
+    client.post("/homework", json={**hw, "title": "Ex 2"}, headers=ah)
+    assert client.get("/notifications?kind=homework", headers=sh).json()["items"].__len__() == 1
