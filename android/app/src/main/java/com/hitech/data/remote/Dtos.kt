@@ -290,3 +290,5 @@ data class NotificationDto(
 data class NotificationListDto(val items: List<NotificationDto>, val unread: Int)
 
 data class NotifyPrefsDto(val homework: Boolean, val attendance: Boolean, val notice: Boolean, val fees: Boolean)
+
+data class DeviceTokenRequest(val token: String)

@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     bootstrap_admin_username: str = ""
     bootstrap_admin_password: str = ""
     bootstrap_admin_name: str = "Admin"
+    # Optional: Firebase service-account JSON (whole file content) to enable instant push notifications
+    firebase_service_account_json: str = ""
 
     @field_validator("jwt_secret")
     @classmethod

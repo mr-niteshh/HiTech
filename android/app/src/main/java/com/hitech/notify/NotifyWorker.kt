@@ -47,6 +47,7 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         val deps = EntryPointAccessors.fromApplication(applicationContext, Deps::class.java)
         val session = deps.tokens().session.first() ?: return Result.success()
         if (session.role != Role.STUDENT) return Result.success()
+        PushRegistrar.register(applicationContext) // keeps the server's copy of this phone's push token fresh
 
         val r = deps.repo().notifications(null, true, 20)
         if (r !is Resource.Success) return Result.success() // offline or signed out: try again next time
@@ -61,32 +62,40 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         val fresh = items.filter { it.id > last }
         if (fresh.isEmpty()) return Result.success()
 
-        if (canNotify(applicationContext)) {
-            ensureChannel(applicationContext)
-            val open = PendingIntent.getActivity(
-                applicationContext, 0,
-                Intent(applicationContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-            val nm = NotificationManagerCompat.from(applicationContext)
-            for (n in fresh.takeLast(5)) {
-                val note = NotificationCompat.Builder(applicationContext, CHANNEL)
-                    .setSmallIcon(android.R.drawable.ic_dialog_info)
-                    .setContentTitle(n.title)
-                    .setContentText(n.body)
-                    .setStyle(NotificationCompat.BigTextStyle().bigText(n.body))
-                    .setContentIntent(open)
-                    .setAutoCancel(true)
-                    .build()
-                runCatching { nm.notify(n.id.hashCode(), note) } // SecurityException if permission was revoked
-            }
-        }
+        for (n in fresh.takeLast(5)) show(applicationContext, n.id, n.title, n.body)
         prefs.edit().putString("last_id", fresh.last().id).apply()
         return Result.success()
     }
 
     companion object {
         const val CHANNEL = "hitech_alerts"
+
+        /** Shows one phone notification (no-op when notifications are off or not permitted). */
+        fun show(ctx: Context, id: String, title: String, body: String) {
+            if (!canNotify(ctx)) return
+            ensureChannel(ctx)
+            val open = PendingIntent.getActivity(
+                ctx, 0,
+                Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            val note = NotificationCompat.Builder(ctx, CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build()
+            runCatching { NotificationManagerCompat.from(ctx).notify(id.hashCode(), note) } // SecurityException if revoked
+        }
+
+        /** Remembers the newest id that was shown so the periodic check does not repeat it. */
+        fun remember(ctx: Context, id: String) {
+            val prefs = ctx.getSharedPreferences("hitech_notify", Context.MODE_PRIVATE)
+            val last = prefs.getString("last_id", null)
+            if (last == null || id > last) prefs.edit().putString("last_id", id).apply()
+        }
 
         fun canNotify(ctx: Context): Boolean =
             NotificationManagerCompat.from(ctx).areNotificationsEnabled() &&

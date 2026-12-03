@@ -7,3 +7,5 @@ pydantic-settings==2.6.1
 PyJWT==2.10.1
 bcrypt==4.2.1
 python-multipart==0.0.17
+google-auth==2.36.0
+requests==2.32.3

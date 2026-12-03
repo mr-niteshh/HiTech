@@ -5,8 +5,9 @@ from typing import Optional
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from .. import fcm
 from ..db import get_db
 from ..deps import get_current_user
 from ..utils import now
@@ -52,7 +53,13 @@ async def push(user_ids: list, kind: str, title: str, body: str) -> None:
             if u.get("notify_prefs", {}).get(kind, True)
         ]
         if docs:
-            await db.notifications.insert_many(docs)
+            res = await db.notifications.insert_many(docs)
+            if fcm.enabled():
+                await fcm.notify_users(
+                    [d["user_id"] for d in docs],
+                    [{"user_id": d["user_id"], "id": str(i), "title": title, "body": body, "kind": kind}
+                     for d, i in zip(docs, res.inserted_ids)],
+                )
     except Exception:  # a failed alert must never break the real action
         log.exception("could not create notifications")
 
@@ -122,3 +129,16 @@ async def get_prefs(user: dict = Depends(get_current_user)):
 async def set_prefs(body: Prefs, user: dict = Depends(get_current_user)):
     await get_db().users.update_one({"_id": user["_id"]}, {"$set": {"notify_prefs": body.model_dump()}})
     return body
+
+
+class DeviceIn(BaseModel):
+    token: str = Field(min_length=20, max_length=4096)
+
+
+@router.post("/devices")
+async def register_device(body: DeviceIn, user: dict = Depends(get_current_user)):
+    """Remember this phone's push token for the signed-in user (a token belongs to one user at a time)."""
+    await get_db().devices.update_one(
+        {"token": body.token}, {"$set": {"user_id": str(user["_id"]), "updated_at": now()}}, upsert=True,
+    )
+    return {"ok": True}

@@ -111,6 +111,9 @@ interface ApiService {
     @POST("notifications/read")
     suspend fun markNotificationsRead(): Map<String, Boolean>
 
+    @POST("notifications/devices")
+    suspend fun registerDevice(@Body body: DeviceTokenRequest): Map<String, Boolean>
+
     @GET("notifications/prefs")
     suspend fun notifyPrefs(): NotifyPrefsDto
 

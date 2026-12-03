@@ -99,3 +99,26 @@ def test_notifications(client):
     assert client.put("/notifications/prefs", json={"homework": False}, headers=sh).status_code == 200
     client.post("/homework", json={**hw, "title": "Ex 2"}, headers=ah)
     assert client.get("/notifications?kind=homework", headers=sh).json()["items"].__len__() == 1
+
+
+def test_push_devices(client, monkeypatch):
+    from app import fcm
+
+    seed_teacher(client)
+    ah = auth(login(client, "admin", "Admin@1234").json()["access_token"])
+    created = client.post("/students", json=STUDENT, headers=ah).json()
+    sh = auth(login(client, STUDENT["username"], created["generated_password"]).json()["access_token"])
+    tok = "x" * 40
+    assert client.post("/notifications/devices", json={"token": tok}, headers=sh).json() == {"ok": True}
+    assert client.post("/notifications/devices", json={"token": "short"}, headers=sh).status_code == 422
+
+    sent = []
+    monkeypatch.setattr(fcm, "enabled", lambda: True)
+
+    async def fake(user_ids, items):
+        sent.extend(items)
+
+    monkeypatch.setattr(fcm, "notify_users", fake)
+    hw = {"class_name": "10", "section": "A", "subject": "Maths", "title": "Ex 1", "due_date": "2026-12-30"}
+    client.post("/homework", json=hw, headers=ah)
+    assert len(sent) == 1 and sent[0]["kind"] == "homework" and sent[0]["user_id"] == created["student"]["id"]

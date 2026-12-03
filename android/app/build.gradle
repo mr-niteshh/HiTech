@@ -74,6 +74,10 @@ dependencies {
     implementation libs.androidx.hilt.navigation.compose
     implementation libs.androidx.work.runtime.ktx
 
+    // Firebase Cloud Messaging (initialised in code, no google-services plugin needed)
+    implementation platform(libs.firebase.bom)
+    implementation libs.firebase.messaging
+
     // Network
     implementation libs.retrofit
     implementation libs.retrofit.converter.gson

@@ -178,6 +178,7 @@ private fun ShellBody(session: Session, onLogout: () -> Unit, teacher: Boolean, 
     androidx.compose.runtime.LaunchedEffect(teacher) {
         if (!teacher) {
             com.hitech.notify.NotifyWorker.ensureChannel(notifContext)
+            com.hitech.notify.PushRegistrar.register(notifContext)
             if (android.os.Build.VERSION.SDK_INT >= 33 &&
                 androidx.core.content.ContextCompat.checkSelfPermission(notifContext, android.Manifest.permission.POST_NOTIFICATIONS)
                 != android.content.pm.PackageManager.PERMISSION_GRANTED
