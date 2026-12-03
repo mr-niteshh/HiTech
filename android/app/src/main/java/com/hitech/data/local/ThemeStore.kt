@@ -22,7 +22,7 @@ class ThemeStore @Inject constructor(@ApplicationContext private val context: Co
 
     val theme: Flow<String> = context.themeStore.data
         .catch { emit(androidx.datastore.preferences.core.emptyPreferences()) }
-        .map { it[key] ?: "classic" }
+        .map { it[key] ?: if (com.hitech.BuildConfig.APP_KIND == "admin") "ocean" else "classic" }
 
     private val greetKey = stringPreferencesKey("last_greeted")
 

@@ -27,6 +27,24 @@ android {
         manifestPlaceholders = [usesCleartext: apiBaseUrl.startsWith('http://') ? 'true' : 'false']
     }
 
+    flavorDimensions 'app'
+    productFlavors {
+        // Students install this one (same package as before, so an existing install is updated).
+        student {
+            dimension 'app'
+            applicationId 'com.hitech'
+            resValue 'string', 'app_name', 'HiTech School'
+            buildConfigField 'String', 'APP_KIND', '"student"'
+        }
+        // Admin + teachers install this one (separate app, can sit next to the student app).
+        admin {
+            dimension 'app'
+            applicationId 'com.hitech.admin'
+            resValue 'string', 'app_name', 'HiTech Admin'
+            buildConfigField 'String', 'APP_KIND', '"admin"'
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false

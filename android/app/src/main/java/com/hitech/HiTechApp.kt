@@ -9,6 +9,7 @@ class HiTechApp : Application() {
         super.onCreate()
         // Firebase is initialised here from the project's public client ids (same values as google-services.json),
         // so no Gradle plugin is needed.
+        if (BuildConfig.APP_KIND != "student") return // push + alerts are for students only
         runCatching {
             if (com.google.firebase.FirebaseApp.getApps(this).isEmpty()) {
                 com.google.firebase.FirebaseApp.initializeApp(

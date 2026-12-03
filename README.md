@@ -99,3 +99,13 @@ Bulk CSV header: `full_name,roll_no,class_name,section,parent_phone,username,pas
 | /fees/overview, /fees/student/{id}(+payments), /fees/me | teacher / student |
 | /dashboard/teacher, /dashboard/student | per role |
 | /students/sections?class_name= | teacher |
+
+## Two apps from one project (flavors)
+
+| Build variant | App name | Package | Who can log in |
+|---|---|---|---|
+| `studentDebug` / `studentRelease` | HiTech School | `com.hitech` | students only |
+| `adminDebug` / `adminRelease` | HiTech Admin | `com.hitech.admin` | admin + teachers only |
+
+Build one: `./gradlew assembleStudentDebug` or `./gradlew assembleAdminDebug`
+(plain `assembleDebug` builds both). Push notifications exist only in the student app.
