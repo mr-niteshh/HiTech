@@ -55,6 +55,7 @@ android {
     buildFeatures {
         compose true
         buildConfig true
+        resValues true // needed for the per-flavor app_name
     }
 
     compileOptions {
